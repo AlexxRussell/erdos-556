@@ -2,40 +2,52 @@
 
 Alexander J. D. Russell · [ORCID 0009-0005-1759-4460](https://orcid.org/0009-0005-1759-4460) · Version 1.0.0 ([Zenodo DOI 10.5281/zenodo.25295771](https://doi.org/10.5281/zenodo.25295771))
 
-[Read the paper](paper/ERDOS556_COMPLETE_PAPER.pdf) · [LaTeX source](paper/ERDOS556_COMPLETE_PAPER.tex) · [Palomar metadata](formalization.yaml)
+[Read the paper](paper/ERDOS556_COMPLETE_PAPER.pdf) · [LaTeX source](paper/ERDOS556_COMPLETE_PAPER.tex) · [Palomar metadata](formalization.yaml) · [Challenge statements](Erdos556Challenge.lean) · [Solution proofs](Erdos556Solution.lean)
 
-> **Palomar branch (`palomar`):** This branch ports the archived Lean 4.33.1 formalization (preserved immutably at tag [`v1.0.0`](https://github.com/AlexxRussell/erdos-556/releases/tag/v1.0.0) and Zenodo [`10.5281/zenodo.25295771`](https://doi.org/10.5281/zenodo.25295771)) to Lean `4.37.0` with `module` headers, `Erdos556Challenge.lean`, `Erdos556Solution.lean`, `comparator.json`, and `formalization.yaml` for independent verification on the Palomar Registry. Run `lake build Erdos556Lib Erdos556Challenge Erdos556Solution` to build directly.
+> **Palomar branch (`palomar`):** This branch ports the archived Lean 4.33.1 formalization (preserved immutably at tag [`v1.0.0`](https://github.com/AlexxRussell/erdos-556/releases/tag/v1.0.0) and Zenodo [`10.5281/zenodo.25295771`](https://doi.org/10.5281/zenodo.25295771)) to Lean `4.37.0` with `module` headers, [`Erdos556Challenge.lean`](Erdos556Challenge.lean), [`Erdos556Solution.lean`](Erdos556Solution.lean), [`comparator.json`](comparator.json), and [`formalization.yaml`](formalization.yaml) for independent verification on the Palomar Registry.
 
-We prove that R₃(Cₙ) ≤ 4n − 3 for every n ≥ 4, with equality for every odd n ≥ 5. This resolves the Bondy–Erdős cycle conjecture, Erdős Problem 556. The proof uses extremal edge estimates for even cycles and a two-colour stability theorem that bounds independence numbers in the odd case. A coupling argument treats long odd cycles without the regularity lemma. The accompanying Lean 4 formalization includes direct statements about symmetric colourings and injective cycles.
+We prove that R₃(Cₙ) ≤ 4n − 3 for every integer n ≥ 4, with exact equality R₃(Cₙ) = 4n − 3 for every odd n ≥ 5 (Theorem 1 of the manuscript). This resolves the Bondy–Erdős three-colour cycle Ramsey conjecture (Erdős Problem 556) without Szemerédi's regularity lemma. For even cycles (n = 2k, k ≥ 2), extremal edge bounds give ex(8k − 3, C₂ₖ) < (1/3) · C(8k − 3, 2), so the densest colour class forces C₂ₖ. For odd cycles (n = 2k + 1, k ≥ 2), a sharp two-colour stability theorem (m₀(k) = 3k + 1, Theorem 2) and Uniform Strong Bridge (max{α(R), α(B), α(G)} ≤ 3k for k ≥ 4, Theorem 3) combine with small and middle-range odd-cycle analyses (k ≤ 13, Theorems 4 and 5) and an eight-label odd-tail coupling argument (k ≥ 14, Theorem 7); four-block 4K₂ₖ colourings provide the matching lower bound for every odd n ≥ 5.
 
-## What the formalization proves
+## Reading the proofs on this `palomar` branch
 
-The final declaration [`Erdos556.erdos_556`](lean/src/Erdos556Main.lean) establishes the bound for every length at least four. The stronger odd equality is `Erdos556Main.erdos_556_odd_eq`. [The audit](lean/src/AuditErdos556.lean) checks the colourings directly, including a lower-bound witness for each odd length. All ten suites passed independent clean-room verification with unmodified stock Lean 4.33.1, starting with zero project `.olean` files.
+All 820 Lean 4.37.0 modules live directly in this checkout:
 
-Seven entry modules bring 779 suite modules into the proof. The 785 local files also include the master, the audit, the independent type checks, coprime stability, and two additional middle-range audits. A source-only archive can be assembled with `./assemble_clean_lean_tarball.sh`. It creates `erdos-556-lean-v1.0.0.tar.gz` and refuses to replace an existing archive. The paper and finite checks are distributed separately from that optional archive.
+- [`Erdos556Challenge.lean`](Erdos556Challenge.lean) defines `Erdos556Palomar.IsEdgeColouring` and `Erdos556Palomar.multicolourRamsey` directly over Mathlib (matching `FormalConjectures` without external dependencies) and states four headline declarations:
+  - `Erdos556Palomar.erdos_556`: `multicolourRamsey (cycleGraph n) 3 ≤ 4 * n - 3` for all `n ≥ 4` (Theorem 1).
+  - `Erdos556Palomar.erdos_556_odd_eq`: `multicolourRamsey (cycleGraph n) 3 = 4 * n - 3` for all odd `n ≥ 5` (Theorem 1(2)).
+  - `Erdos556Palomar.raw_upper_closed`: explicit Lean formulation of the uniform upper bound directly on symmetric 3-colourings `f : Fin (4 * n - 3) → Fin (4 * n - 3) → Fin 3` and injective closed cycles `(i.val + 1) % n = j.val` (Theorem 1 / Section 14).
+  - `Erdos556Palomar.raw_odd_lower`: explicit Lean formulation of the matching odd lower bound on `Fin (4 * n - 4) → Fin (4 * n - 4) → Fin 3` for all odd `n ≥ 5` (Theorem 1(2) / Section 14).
+- [`Erdos556Solution.lean`](Erdos556Solution.lean) proves all four declarations by importing [`Erdos556Lib/Erdos556Main.lean`](Erdos556Lib/Erdos556Main.lean), using only `propext`, `Classical.choice`, and `Quot.sound`.
+- **Proof suite entry points under `Erdos556Lib/`:**
+  - Even cycles (`k ≥ 2`): [`Erdos556Lib/R3EvenAllMain.lean`](Erdos556Lib/R3EvenAllMain.lean)
+  - Sharp two-colour stability (`k ≥ 3`), coprime stability, and Uniform Strong Bridge (`k ≥ 4`): [`Erdos556Lib/UniversalStability3k1.lean`](Erdos556Lib/UniversalStability3k1.lean), [`Erdos556Lib/CoprimeStability.lean`](Erdos556Lib/CoprimeStability.lean), and [`Erdos556Lib/UniformBridgeMain.lean`](Erdos556Lib/UniformBridgeMain.lean) (proved completely symbolically without finite certificate checks)
+  - Small odd cycles (`k = 2, 3`), `R₃(C₉) = 33`, and `R₃(C₁₁) = 41`: [`Erdos556Lib/R3OddSmallMain.lean`](Erdos556Lib/R3OddSmallMain.lean), [`Erdos556Lib/R3C9Main.lean`](Erdos556Lib/R3C9Main.lean), and [`Erdos556Lib/R3C11Main.lean`](Erdos556Lib/R3C11Main.lean)
+  - Middle-range odd cycles (`6 ≤ k ≤ 13`): [`Erdos556Lib/OddMid6To9Main.lean`](Erdos556Lib/OddMid6To9Main.lean) and [`Erdos556Lib/OddMid10To13Main.lean`](Erdos556Lib/OddMid10To13Main.lean)
+  - Odd tail (`k ≥ 14`) and `4K₂ₖ` odd lower bound: [`Erdos556Lib/R3OddTailMain.lean`](Erdos556Lib/R3OddTailMain.lean) and [`Erdos556Lib/OddTailLower.lean`](Erdos556Lib/OddTailLower.lean)
+- **In-Lean finite certificate checks:**
+  - `erdos_556` and `raw_upper_closed` rely on both symbolic proofs and in-Lean finite certificate checks across five finite ranges: even-cycle small orders and order induction (`Erdos556Lib/EvenTree*`, `EvenWitness*`, `EvenPackCheck`, `C7C8Cert`, `C5ArithCert`; symbolic for `k ≥ 215`), ten-cycle configurations for `R₃(C₉) = 33` (`Erdos556Lib/C10Cert*`), chord bounds and finite orders for `R₃(C₁₁) = 41` (`Erdos556Lib/C11Cert*`, `C11Brandt*`, `C11FiniteOrders`, `C11MaskChecks`), attachment, chord, and condition-7 certificate trees for `6 ≤ k ≤ 13` (`Erdos556Lib/CertAttach*`, `CertChord*`, `CertCond7*`, `ChordTableCert`), and the finite odd-tail recurrence for `14 ≤ k ≤ 99` (`Erdos556Lib/OddTailCert*`, `OddTailFinite*`; symbolic for `k ≥ 100`).
+  - `erdos_556_odd_eq` relies on the odd-cycle upper-bound suites above together with the symbolic `4K₂ₖ` lower bound.
+  - `raw_odd_lower` uses only the symbolic `4K₂ₖ` construction in [`Erdos556Lib/OddTailLower.lean`](Erdos556Lib/OddTailLower.lean) with no finite certificate checks.
+  - Every finite certificate check executes strictly inside the Lean kernel without `native_decide` or external oracles, using only `propext`, `Classical.choice`, and `Quot.sound`.
 
-## Completed verification
+## Building and verifying this `palomar` branch
 
-The final middle-range suite, `OddMid10To13`, compiled all 387 reachable modules (195,109 lines) in 9,394.52 s (2 h 36 min 35 s) with two parallel jobs. The scan found no forbidden tokens. Compilation produced no errors or warnings. All 225 axiom reports listed exactly `propext`, `Classical.choice` and `Quot.sound`.
-
-The unified check of `Erdos556Main` and `AuditErdos556` finished in 2 min 48 s with exit status 0 and no warnings. All 30 axiom reports matched the same list, and all 12 independent signature checks passed. The [verification receipt](lean/KERNEL_AUDIT_RECEIPT.txt) records both SHA-256 digests.
-
-## Proof environment
-
-Use Python 3.11 or newer and the unmodified Lean 4.33.1 release (commit `819816b2e0a3bf405af45ae5c7af2491d8f5bee6`). Set `LEAN_BIN` to the absolute path of its `lean` executable and `FORMAL_CONJECTURES_DIR` to a prepared [Formal Conjectures checkout](https://github.com/google-deepmind/formal-conjectures/tree/9097e2f90e66d2f6244209cb1c07f7120d17ec53) with the package libraries built under `.lake/packages`. The [Mathlib revision](https://github.com/leanprover-community/mathlib4/tree/0df444a360eaa60ab8c11dca51a86af692955474) is `0df444a360eaa60ab8c11dca51a86af692955474`.
-
-The verifier checks the upstream `EdgeColouring` and `Ramsey` source hashes and compiles them in their original namespaces. No problem statement with an assumed solution is imported. Inspect [the recorded output](lean/KERNEL_AUDIT_RECEIPT.txt) and [the source digests](lean/SOURCES_SHA256.txt). Each headline declaration reports exactly `propext`, `Classical.choice` and `Quot.sound`.
-
-From a fresh working copy at the package root, check the source inventory and import order first. The second command rebuilds the proof into a new temporary directory and compares the resulting axiom lists with the receipt. It discards the temporary output on exit.
+This branch targets Lean `4.37.0` (pinned in [`lean-toolchain`](lean-toolchain)) and Mathlib (pinned in [`lake-manifest.json`](lake-manifest.json)). From the repository root, fetch the Mathlib cache and build the full development:
 
 ```sh
-python3 -B lean/verify.py --sources-only
-python3 -B lean/verify.py
+lake exe cache get
+lake build Erdos556Lib Erdos556Challenge Erdos556Solution
 ```
+
+The repository also carries [`comparator.json`](comparator.json) and the Palomar mechanical preflight workflow (`.github/workflows/palomar-preflight.yml`) checking all four declarations against `Erdos556Challenge` with independent external kernels (`con-ron` / `con-leche` and advisory `nanoda`).
+
+## Archived `v1.0.0` release verification workflow (Lean 4.33.1)
+
+The original Lean 4.33.1 release (tag [`v1.0.0`](https://github.com/AlexxRussell/erdos-556/releases/tag/v1.0.0) and Zenodo [`10.5281/zenodo.25295771`](https://doi.org/10.5281/zenodo.25295771)) stores the Lean 4.33.1 sources under `lean/src/` for verification against `FormalConjectures` using [`lean/verify.py`](lean/verify.py) and [`assemble_clean_lean_tarball.sh`](assemble_clean_lean_tarball.sh). On this `palomar` branch, those proof sources are ported directly under `Erdos556Lib/`, while [`lean/KERNEL_AUDIT_RECEIPT.txt`](lean/KERNEL_AUDIT_RECEIPT.txt) and [`lean/SOURCES_SHA256.txt`](lean/SOURCES_SHA256.txt) preserve the archived Lean 4.33.1 verification receipts. To run `lean/verify.py` or `assemble_clean_lean_tarball.sh`, check out tag `v1.0.0` or download the Zenodo archive and follow its `README.md`.
 
 ## Supplementary finite calculations
 
-Use a working copy with Python assertions enabled and a C++20 compiler available as `c++`. The last two commands run in the tail directory so their generated reports stay there. The recurrence rewrites the reference results CSV in that working copy.
+Independent Python 3 and C++20 verification scripts for the finite numerical checks in the manuscript live under `checks/` (the Lean 4 formal proof does not depend on them):
 
 ```sh
 python3 -B checks/even/small.py

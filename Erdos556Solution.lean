@@ -44,31 +44,28 @@ private theorem raw_upper_aux (n : ℕ) [NeZero n] (hn : 4 ≤ n)
 theorem raw_upper_closed (n : ℕ) (hn : 4 ≤ n)
     (f : Fin (4 * n - 3) → Fin (4 * n - 3) → Fin 3)
     (hsym : ∀ u v, f u v = f v u) :
-    letI : NeZero n := ⟨by omega⟩
     ∃ (col : Fin 3) (v : Fin n → Fin (4 * n - 3)),
       Function.Injective v ∧
-      (∀ i : Fin n, v i ≠ v (i + 1) ∧ f (v i) (v (i + 1)) = col) ∧
-      v ⟨n - 1, by omega⟩ ≠ v 0 ∧ f (v ⟨n - 1, by omega⟩) (v 0) = col := by
+      ∀ i j : Fin n, (i.val + 1) % n = j.val → v i ≠ v j ∧ f (v i) (v j) = col := by
   let : NeZero n := ⟨by omega⟩
   obtain ⟨col, v, hinj, edges⟩ := raw_upper_aux n hn f hsym
-  refine ⟨col, v, hinj, edges, ?_⟩
-  let last : Fin n := ⟨n - 1, by omega⟩
-  have wrap : last + 1 = 0 := by
+  refine ⟨col, v, hinj, fun i j hij => ?_⟩
+  have hj : i + 1 = j := by
     apply Fin.ext
     rw [Fin.val_add, Fin.val_one', Nat.mod_eq_of_lt (show 1 < n by omega)]
-    change (n - 1 + 1) % n = 0
-    rw [Nat.sub_add_cancel (by omega), Nat.mod_self]
-  simpa only [wrap] using edges last
+    exact hij
+  simpa only [hj] using edges i
 
 theorem raw_odd_lower (n : ℕ) (hn : 5 ≤ n) (hodd : Odd n) :
-    letI : NeZero n := ⟨by omega⟩
     ∃ f : Fin (4 * n - 4) → Fin (4 * n - 4) → Fin 3,
       (∀ u v, f u v = f v u) ∧
       ∀ (col : Fin 3) (v : Fin n → Fin (4 * n - 4)),
         Function.Injective v →
-        (∀ i : Fin n, v i ≠ v (i + 1) ∧ f (v i) (v (i + 1)) = col) → False := by
+        (∀ i j : Fin n, (i.val + 1) % n = j.val → v i ≠ v j ∧ f (v i) (v j) = col) → False := by
   obtain ⟨k, rfl⟩ := hodd
   rw [show 4 * (2 * k + 1) - 4 = 8 * k by omega]
-  exact OddTail556.referee_raw_odd_lower k (by omega)
+  obtain ⟨f, hsym, hno⟩ := OddTail556.referee_raw_odd_lower k (by omega)
+  refine ⟨f, hsym, fun col v hinj hcyc => hno col v hinj fun i => hcyc i (i + 1) ?_⟩
+  rw [Fin.val_add, Fin.val_one', Nat.mod_eq_of_lt (show 1 < 2 * k + 1 by omega)]
 
 end Erdos556Palomar

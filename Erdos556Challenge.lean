@@ -53,22 +53,19 @@ monochromatic injective closed `n`-cycle. -/
 theorem raw_upper_closed (n : ℕ) (hn : 4 ≤ n)
     (f : Fin (4 * n - 3) → Fin (4 * n - 3) → Fin 3)
     (hsym : ∀ u v, f u v = f v u) :
-    letI : NeZero n := ⟨by omega⟩
     ∃ (col : Fin 3) (v : Fin n → Fin (4 * n - 3)),
       Function.Injective v ∧
-      (∀ i : Fin n, v i ≠ v (i + 1) ∧ f (v i) (v (i + 1)) = col) ∧
-      v ⟨n - 1, by omega⟩ ≠ v 0 ∧ f (v ⟨n - 1, by omega⟩) (v 0) = col := by
+      ∀ i j : Fin n, (i.val + 1) % n = j.val → v i ≠ v j ∧ f (v i) (v j) = col := by
   sorry
 
 /-- Definition-free lower bound: for every odd `n >= 5`, there exists a symmetric 3-colouring of
 `K_{4n-4}` containing no monochromatic injective `n`-cycle. -/
 theorem raw_odd_lower (n : ℕ) (hn : 5 ≤ n) (hodd : Odd n) :
-    letI : NeZero n := ⟨by omega⟩
     ∃ f : Fin (4 * n - 4) → Fin (4 * n - 4) → Fin 3,
       (∀ u v, f u v = f v u) ∧
       ∀ (col : Fin 3) (v : Fin n → Fin (4 * n - 4)),
         Function.Injective v →
-        (∀ i : Fin n, v i ≠ v (i + 1) ∧ f (v i) (v (i + 1)) = col) → False := by
+        (∀ i j : Fin n, (i.val + 1) % n = j.val → v i ≠ v j ∧ f (v i) (v j) = col) → False := by
   sorry
 
 end Erdos556Palomar
