@@ -1,0 +1,61 @@
+Lean (version 4.33.1, arm64-apple-darwin24.6.0, commit 819816b2e0a3bf405af45ae5c7af2491d8f5bee6, Release)
+
+'Erdos556Main.erdos_556_odd_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Erdos556Main.erdos_556_upper_coloring' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Erdos556Main.erdos_556' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Erdos556.erdos_556' depends on axioms: [propext, Classical.choice, Quot.sound]
+'AuditErdos556.referee_raw_erdos_556_upper' depends on axioms: [propext, Classical.choice, Quot.sound]
+'AuditErdos556.referee_raw_erdos_556_upper_closed' depends on axioms: [propext, Classical.choice, Quot.sound]
+'AuditErdos556.referee_raw_erdos_556_odd_lower' depends on axioms: [propext, Classical.choice, Quot.sound]
+'AuditErdos556.ramsey_expanded_all_le' depends on axioms: [propext, Classical.choice, Quot.sound]
+'AuditErdos556.ramsey_expanded_odd_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
+'AuditErdos556.check_c4' depends on axioms: [propext, Classical.choice, Quot.sound]
+'AuditErdos556.check_c5' depends on axioms: [propext, Classical.choice, Quot.sound]
+'AuditErdos556.check_c6' depends on axioms: [propext, Classical.choice, Quot.sound]
+'AuditErdos556.check_c7' depends on axioms: [propext, Classical.choice, Quot.sound]
+'AuditErdos556.check_c8' depends on axioms: [propext, Classical.choice, Quot.sound]
+'AuditErdos556.check_c9' depends on axioms: [propext, Classical.choice, Quot.sound]
+'AuditErdos556.check_c10' depends on axioms: [propext, Classical.choice, Quot.sound]
+'AuditErdos556.check_c11' depends on axioms: [propext, Classical.choice, Quot.sound]
+'AuditErdos556.check_c13' depends on axioms: [propext, Classical.choice, Quot.sound]
+'AuditErdos556.check_c15' depends on axioms: [propext, Classical.choice, Quot.sound]
+'AuditErdos556.check_c17' depends on axioms: [propext, Classical.choice, Quot.sound]
+'AuditErdos556.check_c19' depends on axioms: [propext, Classical.choice, Quot.sound]
+'AuditErdos556.check_c21' depends on axioms: [propext, Classical.choice, Quot.sound]
+'AuditErdos556.check_c23' depends on axioms: [propext, Classical.choice, Quot.sound]
+'AuditErdos556.check_c25' depends on axioms: [propext, Classical.choice, Quot.sound]
+'AuditErdos556.check_c27' depends on axioms: [propext, Classical.choice, Quot.sound]
+'AuditErdos556.check_c29' depends on axioms: [propext, Classical.choice, Quot.sound]
+'AuditErdos556.check_c31' depends on axioms: [propext, Classical.choice, Quot.sound]
+'AuditErdos556.check_c100' depends on axioms: [propext, Classical.choice, Quot.sound]
+'AuditErdos556.check_c161' depends on axioms: [propext, Classical.choice, Quot.sound]
+'AuditErdos556.check_c201' depends on axioms: [propext, Classical.choice, Quot.sound]
+
+Verification record for the ten suites and unified proof
+Completed 16 December 2026 with the unmodified compiler identified above.
+All ten suites passed independent clean-room verification, starting with
+zero project .olean files. The counts below refer to the final suite
+and the unified check, respectively.
+
+OddMid10To13
+  Reachable modules compiled    387/387
+  Source lines                  195,109
+  Parallelism                   JOBS=2
+  Wall time                     9,394.52 s (2 h 36 min 35 s, rounded)
+  Forbidden tokens              0
+  Errors / warnings             0 / 0
+  Standard axiom reports        225/225
+  Verification JSON SHA-256
+  38a05323dda50f118bf1fa95a2a04642f2d6cb44cb2061312716b3de1affde11
+
+Erdos556Main and AuditErdos556
+  Verification time             2 min 48 s
+  Exit status                   0
+  Errors / warnings             0 / 0
+  Standard axiom reports        30/30 (4 main, 26 audit)
+  Independent signature checks  12/12 via lean --stdin
+  Certification record SHA-256
+  16007a76334dcf50c243bfe7c58198fd581b6e00e996fa211e2ea40ff3027ae4
+
+Every axiom list above is exactly [propext, Classical.choice, Quot.sound].
+The digests identify the original verification records.

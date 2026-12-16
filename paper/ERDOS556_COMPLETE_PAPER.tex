@@ -1,0 +1,977 @@
+\documentclass[11pt,reqno]{amsart}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage[colorlinks=true,linkcolor=blue!60!black,citecolor=green!45!black,urlcolor=blue!60!black]{hyperref}
+
+\numberwithin{equation}{section}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\DeclareMathOperator{\ex}{ex}
+\DeclareMathOperator{\dist}{dist}
+\DeclareMathOperator{\diam}{diam}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\ind}{\mathbf{1}}
+
+\title[The Bondy--Erd\H{o}s Three-Color Cycle Ramsey Conjecture]{A Regularity-Free Resolution of the Bondy--Erd\H{o}s\\Three-Color Cycle Ramsey Conjecture}
+
+\author{Alexander J. D. Russell}
+\thanks{ORCID: \href{https://orcid.org/0009-0005-1759-4460}{0009-0005-1759-4460}}
+\date{December 16, 2026}
+
+\subjclass[2020]{05C55, 05C35, 05C38}
+\keywords{Ramsey number, multicolor Ramsey number, cycles, Bondy--Erd\H{o}s conjecture, Erd\H{o}s Problem \#556, stability, formal verification, Lean 4}
+
+\raggedbottom
+\setlength{\emergencystretch}{3em}
+\hypersetup{pdftitle={A Regularity-Free Resolution of the Bondy–Erdős Three-Color Cycle Ramsey Conjecture},pdfauthor={Alexander J. D. Russell},bookmarksnumbered=true}
+\begin{document}
+
+\begin{abstract}
+We resolve the Bondy--Erd\H{o}s conjecture (Erd\H{o}s Problem~\#556) in full, proving without Szemer\'edi's regularity lemma that for every integer $n \ge 4$,
+\[
+R_3(C_n) \le 4n - 3,
+\]
+with exact equality $R_3(C_{2k+1}) = 8k + 1$ for every odd $n = 2k + 1 \ge 5$ and $R_3(C_{2k}) \le 8k - 3$ for every even $n = 2k \ge 4$. Our proof decomposes into four self-contained parts:
+\begin{enumerate}[label=\textup{(\Roman*)},leftmargin=2.2em]
+  \item \emph{All even cycles ($n = 2k \ge 4$):} We prove the stronger single-graph extremal inequality $\ex(8k - 3, C_{2k}) < \frac{1}{3}\binom{8k-3}{2}$ for every $k \ge 2$ via cycle-extension weighted path charges ($k \ge 215$ analytically; $7 \le k \le 214$ by finite order induction) and long-cycle shortening ($3 \le k \le 6$), supplemented by a completely self-contained alternative proof for $k \ge 16$ ($k \ge 25$ computer-free).
+  \item \emph{Sharp two-color stability and uniform independence bridge:} Completely without computer assistance, we sharpen Nikiforov--Schelp stability to the exact threshold $m_0(k) = 3k + 1$ for every $k \ge 2$, deduce an off-diagonal coprime stability corollary for $(C_{2a+1}, C_{2b+1})$, and establish the \emph{Uniform Strong Bridge Theorem}: for every $k \ge 4$, every $C_{2k+1}$-free three-coloring $(R, B, G)$ of $K_{8k+1}$ satisfies $\max\{\alpha(R), \alpha(B), \alpha(G)\} \le 3k$.
+  \item \emph{Exact odd cycles $5 \le k \le 13$ ($C_{11}$ through $C_{27}$):} Combining the Uniform Strong Bridge with a sharp dense $2$-stage expansion bound $e(G) \le 11k^2 - 7k + 11$ (exact for $5 \le k \le 23$) and a seed-free hereditary peeling induction supported by exact local chord and simultaneous-mask searches, we prove $R_3(C_{2k+1}) = 8k + 1$ for all $5 \le k \le 13$, complementing our dedicated proof of $R_3(C_9) = 33$ ($k = 4$) and the classical cases $k = 2, 3$.
+  \item \emph{Regularity-free odd tail ($k \ge 14$):} Bypassing the single-graph barrier at $k = 24$ via an \emph{Eight-Label Coupling Lemma} ($s_R + s_B + s_G \le 2N + 8$), compact adjustable paths, prescribed-endpoint paths (Enomoto / F\"uredi--Kostochka--Verstra\"ete), and two-round full-order seed enlargement, we establish $R_3(C_{2k+1}) = 8k + 1$ for every $k \ge 14$ (symbolic proof for $k \ge 100$ and exact integer recurrence for $14 \le k \le 99$).
+\end{enumerate}
+The accompanying formal proof establishes the uniform upper bound and the exact odd values in stock Lean~4.33.1. Its audit also states the bounds directly in terms of symmetric colorings and injective cycles.
+\end{abstract}
+
+\maketitle
+
+\section{Introduction, Historical Context, and Main Results}\label{sec:intro}
+
+For a graph $H$, the $r$-color Ramsey number $R_r(H)$ is the least positive integer $N$ such that every $r$-edge-coloring of the complete graph $K_N$ contains a monochromatic copy of $H$. Following the determination of all two-color cycle Ramsey numbers by Bondy and Erd\H{o}s~\cite{BondyErdos1973}, Rosta~\cite{Rosta1973}, and Faudree and Schelp~\cite{FaudreeSchelp1974} (in particular $R_2(C_{2k+1}) = 4k + 1$ for $k \ge 2$ and $R_2(C_{2k}) = 3k - 1$ for $k \ge 3$), Bondy and Erd\H{o}s~\cite{BondyErdos1973} (and Erd\H{o}s~\cite{Erdos1981a,Erdos1981b}) conjectured that for every cycle of length $n \ge 4$,
+\begin{equation}\label{eq:be-conj}
+R_3(C_n) \le 4n - 3,
+\end{equation}
+with equality for every odd $n \ge 5$ (the restriction $n \ge 4$ is essential, as $R_3(C_3) = 17 > 9$; see Radziszowski~\cite[Section~6.3.1, p.~61]{Radziszowski2026}).
+
+Over the next half-century, dramatic asymptotic progress was achieved using Szemer\'edi's regularity lemma: {\L}uczak~\cite{Luczak1999} proved $R_3(C_n) \le (4 + o(1))n$ for all $n$ (and $(3 + o(1))n$ for even $n$), Kohayakawa, Simonovits, and Skokan~\cite{KohayakawaSimonovitsSkokan2005} proved exact equality $R_3(C_{2k+1}) = 8k + 1$ for all sufficiently large odd cycles, Benevides and Skokan~\cite{BenevidesSkokan2009} established $R_3(C_{2k}) = 4k$ for sufficiently large even cycles, and Jenssen and Skokan~\cite{JenssenSkokan2021} generalized the large-odd-cycle theorem to every fixed number of colors (see also Yu~\cite{Yu2026a,Yu2026b} for recent conditional common-deletion cases). Because all of these asymptotic proofs rely on Szemer\'edi regularity, they yield tower-type thresholds and leave all moderate cycle lengths untouched. On the small-order side, only the exact values $R_3(C_4) = 11$, $R_3(C_5) = 17$~\cite{YangRowlinson1992}, $R_3(C_6) = 12$~\cite{YangRowlinson1993}, $R_3(C_7) = 25$~\cite{FaudreeScheltenSchiermeyer2003}, and $R_3(C_8) = 16$~\cite{SunYangWangLiXu2006} were known, leaving $R_3(C_9)$ as the smallest open case~\cite{Radziszowski2026} and the full inequality~\eqref{eq:be-conj} open for all $n \ge 4$.
+
+In this paper we completely resolve~\eqref{eq:be-conj} for every $n \ge 4$ without Szemer\'edi's regularity lemma.
+
+\begin{theorem}[Complete Resolution of the Bondy--Erd\H{o}s Conjecture / Erd\H{o}s~\#556]\label{thm:main}
+For every integer $n \ge 4$,
+\[
+R_3(C_n) \le 4n - 3.
+\]
+More precisely:
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2em]
+  \item For every integer $k \ge 2$ \textup{(}even cycles $C_{2k}$\textup{)}, $\ex(8k - 3, C_{2k}) < \frac{1}{3}\binom{8k-3}{2}$, and hence $R_3(C_{2k}) \le 8k - 3$.
+  \item For every integer $k \ge 2$ \textup{(}odd cycles $C_{2k+1}$\textup{)}, $R_3(C_{2k+1}) = 8k + 1$.
+\end{enumerate}
+\end{theorem}
+
+Along the way we establish two standalone computer-free structural theorems of independent interest:
+
+\begin{theorem}[Sharp Two-Color Stability for Odd Cycles]\label{thm:stability-intro}
+For every integer $k \ge 2$, the least integer $m_0(k)$ such that every $C_{2k+1}$-free two-coloring of $K_n$ \textup{(}$n \ge m_0(k)$\textup{)} has a bipartite color class is
+\[
+m_0(k) = 3k + 1.
+\]
+Moreover, at and above this threshold, the complementary color consists of two cliques of orders between $k + 1$ and $2k$ whose cross-edges form at most a star.
+\end{theorem}
+
+This sharpens the $3k + 2$ stability threshold of Nikiforov and Schelp~\cite{NikiforovSchelp2008} by one vertex to the exact sharp threshold (attained by $K_k \vee \overline{K}_{2k}$ on $3k$ vertices) and yields a clean coprime off-diagonal corollary (Corollary~\ref{cor:coprime}).
+
+\begin{theorem}[Uniform Strong Bridge]\label{thm:bridge-intro}
+For every integer $k \ge 4$, every $C_{2k+1}$-free three-edge-coloring $(R, B, G)$ of $K_{8k+1}$ satisfies
+\[
+\max\{\alpha(R), \alpha(B), \alpha(G)\} \le 3k.
+\]
+\end{theorem}
+
+\medskip
+\noindent\textbf{Notation and Conventions.}
+All graphs are finite, simple, and undirected. For a graph $G$, write $V(G)$, $E(G)$, $e(G) = |E(G)|$, $\delta(G)$, $\alpha(G)$, and $c(G)$ for its vertex set, edge set, edge count, minimum degree, independence number, and circumference (with $c(G) = 0$ if $G$ is acyclic). For $v \in V(G)$ and $S \subseteq V(G)$, write $N_G(v)$ for the neighborhood of $v$, $N_S(v) = N_G(v) \cap S$, and $d_S(v) = |N_S(v)|$; in an edge-coloring, write $N_c(v, S)$ and $d_c(v, S)$ for color-$c$ neighbors in $S$, and $N_c(D, U) = \bigcup_{v \in D} N_c(v, U)$. All paths and cycles are simple, and their \emph{length} is their number of edges. Write $x_+ = \max(x, 0)$, and $\ex(n, F)$ for the maximum number of edges in an $n$-vertex $F$-free graph.
+
+\medskip
+\noindent\textbf{Standard Odd-Cycle Lower Bound.}
+For every $k \ge 2$, partition $V(K_{8k})$ into four $2k$-sets $V_{00}, V_{01}, V_{10}, V_{11}$. Color edges inside each class green ($4K_{2k}$), edges between classes differing in the first bit red ($K_{4k,4k}$), and remaining interclass edges blue ($2K_{2k,2k}$). Both red and blue are bipartite and hence contain no odd cycle, while every green component has order $2k < 2k + 1$. Thus $R_3(C_{2k+1}) \ge 8k + 1$ for all $k \ge 2$.
+
+\part{\texorpdfstring{All Even Cycles ($R_3(C_{2k}) \le 8k - 3$ for Every $k \ge 2$)}{All Even Cycles (R3(C2k) ≤ 8k - 3 for Every k ≥ 2)}}
+
+In Part~I we establish Theorem~\ref{thm:main}(1): for every $k \ge 2$, setting $N = 8k - 3$ and
+\[
+\tau(k) = \left\lfloor \frac{N(N - 1) - 1}{6} \right\rfloor,
+\]
+every $C_{2k}$-free graph on $N$ vertices has at most $\tau(k)$ edges. Since the densest color class of any three-coloring of $K_N$ has at least $\lceil N(N-1)/6 \rceil = \tau(k) + 1$ edges, this proves $R_3(C_{2k}) \le 8k - 3$.
+
+\section{\texorpdfstring{The Square, Attachment Inequalities, and Analytic Bound for $k \ge 215$}{The Square, Attachment Inequalities, and Analytic Bound for k ≥ 215}}\label{sec:even-large}
+
+\begin{proposition}[The Case $k = 2$]\label{prop:c4}
+$\ex(13, C_4) \le 25 < 26$, and hence $R_3(C_4) \le 13$.
+\end{proposition}
+
+\begin{proof}
+Suppose a $C_4$-free graph $G$ on $13$ vertices has at least $26$ edges. Every pair of vertices has at most one common neighbor, so by convexity,
+\[
+78 = 13 \binom{4}{2} \le \sum_{v \in V(G)} \binom{d(v)}{2} \le \binom{13}{2} = 78.
+\]
+Equality forces $G$ to be $4$-regular with every pair of distinct vertices having exactly one common neighbor. Thus its adjacency matrix $A$ satisfies $A^2 = 3I + J$, where $J$ is the all-ones matrix. On the all-ones eigenvector $A$ has eigenvalue $4$, while on the $12$-dimensional orthogonal complement every eigenvalue is $\pm \sqrt{3}$. Hence $\operatorname{tr}(A) = 4 + (a - b)\sqrt{3}$ for integers $a, b$, which cannot equal $0$, a contradiction.
+\end{proof}
+
+For $k \ge 7$, our proof examines the largest even cycle length $L < 2k$ present in a putative counterexample. Let $C$ be a cycle of even length $L \ge 4$ in an $n$-vertex graph $G$ containing no $C_{L+2}$. Label $V(C)$ cyclically by $\Z_L$, set $H_{\mathrm{ext}} = G - V(C)$, $u = n - L > 0$, and for $v \in V(H_{\mathrm{ext}})$ write $A_v = N_G(v) \cap V(C)$ (its \emph{mask}), $w(v) = |A_v|$, and $X = \sum_{v \in V(H_{\mathrm{ext}})} w(v)$.
+
+\begin{lemma}[Shifts and Insertions]\label{lem:even-shifts}
+On any path $v_0, \dots, v_j$ in $H_{\mathrm{ext}}$ with $j \le L$, the shifted sets $A_{v_i} - i \subseteq \Z_L$ are pairwise disjoint. For distinct vertices in $H_{\mathrm{ext}}$ with masks $A, B$,
+\[
+|(A + 1) \cap B| \le 1, \qquad |(A - 1) \cap B| \le 1,
+\]
+and there cannot exist two distinct edges of $C$, one with both endpoints in $A$ and the other with both endpoints in $B$. In particular, at most one vertex of $H_{\mathrm{ext}}$ has $w(v) > L/2$.
+\end{lemma}
+
+\begin{proof}
+A collision $(A_{v_i} - i) \cap (A_{v_{i'}} - i') \ne \varnothing$ with $d = i' - i \in \{1, \dots, L - 1\}$ replaces a forward arc of length $d$ on $C$ by the exterior path $v_i \cdots v_{i'}$ plus two attachment edges (leaving a complementary arc of positive length); at $d = L$, the exterior path closes through one common cycle vertex. Both yield a $C_{L+2}$.
+
+For the unit-shift bound, if two edges $(i, i+1)$ and $(j, j+1)$ satisfy $i, j \in A$ and $i+1, j+1 \in B$, deleting them and traversing from $i$ through the first exterior vertex to $j$, backward along $C$ to $i+1$, through the second exterior vertex to $j+1$, and forward along $C$ to $i$ creates a $C_{L+2}$ (one intervening arc may be trivial). Reversing orientation gives the $-1$ shift. Two distinct cycle edges inside $A$ and $B$ respectively can be subdivided simultaneously into a $C_{L+2}$, even if adjacent. Finally, any mask $A$ with $|A| = w > L/2$ contains at least $2w - L \ge 2$ edges of $C$ by inclusion-exclusion against $A + 1$, so at most one exterior vertex can have weight $> L/2$.
+\end{proof}
+
+\begin{lemma}[Weighted Charge]\label{lem:even-charge}
+If $\delta(G) \ge D$, then
+\begin{equation}\label{eq:even-charge}
+\sum_{v \in V(H_{\mathrm{ext}})} w(v) d_{H_{\mathrm{ext}}}(v) \le u(n - 1), \qquad
+\sum_{w(v) \ge 2} w(v) (D - w(v))_+ \le uL.
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+For any spanning subgraph $F \subseteq H_{\mathrm{ext}}$, assign each edge $vz \in E(F)$ the nonnegative integer weight $w(v) + w(z)$; the total edge weight is $W_F = \sum_v w(v) d_F(v)$. If $W_F = 0$, the claim is trivial. Otherwise, discarding zero-weight edges and restricting to a connected component maximizing total edge weight per vertex (keeping isolated vertices in the denominator $u$), Theorem~2 of Frieze, McDiarmid, and Reed~\cite{FriezeMcDiarmidReed1992} produces a simple path in $F$ of edge weight at least $2 W_F / u$. The edge weight of any path is at most twice the sum of its vertex weights.
+
+For the first inequality, take $F = H_{\mathrm{ext}}$ and partition any path in $H_{\mathrm{ext}}$ into consecutive blocks of at most $L$ vertices; by Lemma~\ref{lem:even-shifts}, each block has total weight at most $L$, so the path vertex weight is at most $L \lceil u / L \rceil \le u + L - 1 = n - 1$, giving $W_{H_{\mathrm{ext}}} \le u(n - 1)$.
+
+For the second inequality, call $v \in V(H_{\mathrm{ext}})$ \emph{heavy} if $w(v) \ge 2$ and \emph{light} otherwise, and let $F$ retain precisely those edges of $H_{\mathrm{ext}}$ having at least one heavy endpoint. In any window of $L + 1$ consecutive vertices on a path in $F$, no two light vertices are adjacent, so at least $L/2$ vertices are heavy; on the other hand Lemma~\ref{lem:even-shifts} bounds the total weight of any $L + 1$ consecutive vertices (indeed any $L$ vertices, and at most $L/2$ heavy vertices since two heavy vertices contribute $\ge 2$ each, while $L + 1$ consecutive vertices in $F$ have at most $L/2$ heavy vertices unless a shifted block of $L$ vertices exceeds weight $L$). Specifically, in any window of $L + 1$ consecutive vertices, the first $L$ have weight $\le L$, hence at most $L/2$ heavy vertices, and the last $L$ likewise have at most $L/2$ heavy vertices; hence the window must alternate beginning and ending with a light vertex. Two adjacent shifted windows of length $L + 1$ cannot both begin and end light, so every path in $F$ has at most $L + 1$ vertices and total vertex weight at most $L$. Thus $W_F \le uL$. Every edge of $H_{\mathrm{ext}}$ incident to a heavy vertex lies in $F$, and $d_{H_{\mathrm{ext}}}(v) \ge (D - w(v))_+$; dropping light-vertex contributions yields~\eqref{eq:even-charge}.
+\end{proof}
+
+\begin{lemma}[Marked Path]\label{lem:marked-path}
+On a path segment of length $(s - 1)b$ in an $n$-vertex graph $G$ with $\delta(G) \ge D$, mark its endpoints and the intervening vertices at spacing $b$ \textup{(}$s \ge 2$\textup{)}. If $G$ contains no cycle of length $jb + 2$ for any $1 \le j < s$, then
+\begin{equation}\label{eq:marked-path}
+sD \le n + (s - 1)b - 1.
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+A common neighbor of two marks outside their closed interval on the path closes the intervening subpath into a cycle of length $jb + 2$. Hence every vertex outside the segment sees at most one mark, each endpoint sees at most one mark, and each of the $(s - 1)b - 1$ internal vertices sees at most one mark strictly to each side (at most two in total). Summing degrees of the $s$ marks gives~\eqref{eq:marked-path}.
+\end{proof}
+
+\begin{proposition}[Analytic Bound for $k \ge 215$]\label{prop:even-215}
+For every integer $k \ge 215$, every $C_{2k}$-free graph on $N = 8k - 3$ vertices has at most $\tau(k)$ edges.
+\end{proposition}
+
+\begin{proof}
+Set $c = (N - 1)/6 = (4k - 2)/3$. In a counterexample, choose a nonempty induced subgraph $G$ of minimum order $n$ satisfying $e(G) \ge cn$. Then $n \ge 2c + 1 > 2k - 2$, and vertex deletion gives $\delta(G) \ge D = \lfloor c \rfloor + 1 \ge c + 1/3$ (since $3c \in \Z$). A longest path in $G$ has length at least $D \ge 287$. For $k \ge 215$, $8D > N + 281$, so applying Lemma~\ref{lem:marked-path} with $s = 8, b = 40$ produces an even cycle of length in $\{42, 82, \dots, 282\} \subset [42, 2k - 2]$.
+
+Let $L$ be the largest even cycle length below $2k$ in $G$, so $42 \le L \le 2k - 2$ and $G$ avoids $C_{L+2}$. Deleting a cycle $C$ of length $L$ leaves $H_{\mathrm{ext}}$ of order $u = n - L > 0$ with $e(H_{\mathrm{ext}}) < cu$, so $X > cL - \binom{L}{2}$. Discarding the at most one exterior vertex of weight $> L/2$ (Lemma~\ref{lem:even-shifts}) loses at most $L$, and every remaining exterior vertex has $d_{H_{\mathrm{ext}}}(v) \ge D - L/2$. By Lemma~\ref{lem:even-charge},
+\begin{equation}\label{eq:even-215-key}
+(D - L/2) L \left(c - \frac{L + 1}{2}\right) < u(n - 1) \le (N - L)(N - 1).
+\end{equation}
+Replace $D$ by $c + 1/3$ and divide the left side by $(N - L)(N - 1)$. All factors are positive on $42 \le L \le 2k - 2$, and the logarithm of the ratio is concave in $L$ (the affine factors in the numerator have negative second derivatives and $-1/L^2 + 1/(N - L)^2 < 0$ since $L < N/2$). Hence it suffices to verify positivity of
+\[
+\Phi(L) = L(N + 1 - 3L)(N - 4 - 3L) - 36(N - L)(N - 1)
+\]
+at both endpoints $L = 42$ and $L = 2k - 2$. Writing $z = k - 215 \ge 0$, direct expansion gives
+\[
+\Phi(42) = 2{,}638{,}368 + 91{,}920 z + 768 \binom{z}{2} > 0,
+\]
+and at the right endpoint,
+\[
+\Phi(2k - 2) = 4(2k - 1)(k^2 - 215k + 34) = 58{,}344 + 372{,}656 z + 6{,}920 \binom{z}{2} + 48 \binom{z}{3} > 0
+\]
+for every integer $k \ge 215$, contradicting~\eqref{eq:even-215-key}.
+\end{proof}
+
+\section{\texorpdfstring{Order Induction for $7 \le k \le 214$}{Order Induction for 7 ≤ k ≤ 214}}\label{sec:even-mid}
+
+Fix $7 \le k \le 214$, set $B_0 = 4k - 2$ and $g(n) = (2k - 1)(n - 1)/2$. We construct integer upper bounds $f(n)$ on $e(G)$ for every $C_{2k}$-free graph $G$ of order $n \le N = 8k - 3$, initialized by
+\begin{equation}\label{eq:even-base}
+f(n) = \begin{cases}
+\binom{n}{2}, & 0 \le n < 2k, \\
+\lfloor g(n) \rfloor, & 2k \le n \le B_0.
+\end{cases}
+\end{equation}
+
+\begin{lemma}[Bipartite Bound]\label{lem:even-bip}
+For $n \ge 2k$, every bipartite $C_{2k}$-free graph on $n$ vertices has at most $(k - 1)(n - 1)$ edges if its smaller part has size at most $2k - 2$, and at most $\lfloor (n + 1)^2 / 8 \rfloor$ edges otherwise.
+\end{lemma}
+
+\begin{proof}
+Let the part sizes be $a \le b$ ($a + b = n$). For $a < k$, $ab \le (k - 1)(n - 1)$. For $k \le a \le 2k - 2$, Theorem~1.2 of Li and Ning~\cite{LiNing2021} bounds the edge count by $(k - 1)(b - 1) + a \le (k - 1)(n - 1)$. For $a \ge 2k - 1$, sampling a uniform $(2k - 2)$-subset of the smaller part together with all of the larger part applies the preceding bound $(k - 1)(b + 1)$, and averaging over all choices gives at most $\frac{a}{2k - 2}(k - 1)(b + 1) = a(b + 1)/2 \le (n + 1)^2/8$ edges.
+\end{proof}
+
+By Erd\H{o}s and Gallai~\cite{ErdosGallai1959}, any $n$-vertex graph with $e$ edges has a path of length $\ge 2e/n$ and (for $e \ge n$) circumference $\ge 2e/(n - 1)$. Thus $e > g(n)$ forces $c(G) \ge 2k$. For $2k \le n \le B_0$, concavity gives $4(g(n) - (n - 1)^2/4 - 1) = (n - 1)(4k - 1 - n) - 4 > 0$, so Brandt's theorem~\cite{Brandt1997} excludes nonbipartite counterexamples; Lemma~\ref{lem:even-bip} excludes bipartite ones (since $a \ge 2k - 1$ occurs only at $n = B_0$, where $(B_0 + 1)^2 / 8 < g(B_0)$). This proves~\eqref{eq:even-base} for all graphs, including disconnected ones.
+
+For each $B_0 < n \le N$, test increasing integers $D \in [k + 1, \lceil (n + 2)/3 \rceil]$ with $M = f(n - 1) + D$, seeking a $D$ that rules out every nonbipartite $C_{2k}$-free graph with $e(G) \ge M$; once found, set
+\begin{equation}\label{eq:even-step}
+f(n) = \max\left\{M - 1,\; \left\lfloor \frac{(n + 1)^2}{8} \right\rfloor\right\},
+\end{equation}
+which dominates $\lfloor g(n) \rfloor$ (since $D - 1 \ge k$) and hence covers bipartite graphs by Lemma~\ref{lem:even-bip}.
+
+In a putative nonbipartite counterexample with $e(G) \ge M$, vertex deletion gives $\delta(G) \ge D$ and $e(G) > g(n)$ (so $c(G) \ge 2k$). If $3D \ge n + 2$, Theorem~1.7 of Brandt, Faudree, and Goddard~\cite{BrandtFaudreeGoddard1998} asserts that any nonbipartite graph with $\delta(G) \ge (n + 2)/3$ is weakly pancyclic with girth $3$ or $4$, hence contains $C_{2k}$ (and even if one passes via $2$-connected components, a cut-vertex or disconnected split gives at most two sides of order $\le (2n - 5)/3$ with internal minimum degree $\ge (n - 1)/3$ exceeding half their order, hence pancyclic by Bondy~\cite{Bondy1971}, so the side carrying a cycle of length $\ge 2k$ contains $C_{2k}$). Otherwise $\bar{d} = 2e/n > 2k - 2$ satisfies $\bar{d}(\bar{d} - 1) > N - 1$, guaranteeing a $C_4$; let $L \in \{4, 6, \dots, 2k - 2\}$ be the largest even cycle length below $2k$ in $G$, and apply the following tests.
+
+\begin{lemma}[Path and Degree-Square Tests]\label{lem:even-deg2}
+Setting $r = L/2 + 1$ and $s = \lfloor (2k - 2)/L \rfloor + 1$, every putative counterexample satisfies
+\begin{equation}\label{eq:even-deg2}
+sD \le n + (s - 1)L - 1, \qquad (2M)^2 \le (2r - 2)(2M)n + (r - 1)(n - 1)n^2.
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+Erd\H{o}s--Gallai gives a path of length $\ge 2k - 2$; applying Lemma~\ref{lem:marked-path} with spacing $L$ yields the first inequality. For any vertex $v$ of degree $d$, let $A = N_G(v)$ and $B' = V(G) \setminus (A \cup \{v\})$. Avoiding $C_{2r}$ forbids a path on $2r - 1$ vertices in $G[A]$ and a path on $2r$ vertices in the bipartite graph between $A$ and $B'$ (its first $2r - 1$ vertices starting in $A$ close via $v$ into $C_{2r}$). By Erd\H{o}s--Gallai, $\sum_{z \in A} d(z) = d + 2e(A) + e(A, B') \le (2r - 2)d + (r - 1)(n - 1)$. Summing over $v$ and applying Cauchy--Schwarz gives $\bar{d}^2 \le (2r - 2)\bar{d} + (r - 1)(n - 1)$; monotonicity above $2M/n > 2k - 2 \ge 2r - 2$ yields~\eqref{eq:even-deg2}.
+\end{proof}
+
+Next, writing $q = \binom{L}{2} - e(G[V(C)])$ for a cycle $C$ of length $L$ and $u = n - L \ge 2k + 1$, deleting $V(C)$ requires
+\begin{equation}\label{eq:even-del}
+x := M - f(u) - \binom{L}{2} \le X - q.
+\end{equation}
+For $1 \le b < D$, $R(b) = \frac{b - 1}{b(D - b)}$ is increasing; since at most one weight exceeds $L/2$, Lemma~\ref{lem:even-charge} gives the coarse bound
+\begin{equation}\label{eq:even-coarse}
+X - q \le u + L - 1 + \left\lfloor \frac{u(L - 2)}{D - L/2} \right\rfloor.
+\end{equation}
+For $k \le 12$, let $a \ge b$ be the two largest weights in $H_{\mathrm{ext}}$. When $b \ge 1$, Lemma~\ref{lem:even-shifts} gives $1 \le a \le L$ and $1 \le b \le \min(a, L/2, L - a + 1)$. For $b = 1$, $X \le a + u - 1$; for $b \ge 2$, setting $K = Lu - a(D - a)_+$, deducting the heaviest vertex in~\eqref{eq:even-charge} gives
+\begin{equation}\label{eq:even-ab}
+X \le a + u - 1 + \min\big\{(u - 1)(b - 1),\; \lfloor K R(b) \rfloor\big\}.
+\end{equation}
+
+\begin{lemma}[Chv\'atal Missing-Edge Obstruction and Packing]\label{lem:even-chvatal}
+When $b \ge 2$:
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2em]
+  \item $q \ge \min_{2 \le i \le L/2} \big( j_i(L - 1 - i) - \binom{j_i}{2} \big)$, where $j_i = i - \ind_{\{a \le i\}} - \ind_{\{b \le i\}}$.
+  \item For $(L, t) \in \{(8, 4), (10, 5), (12, 5), (14, 6)\}$, the $H_{\mathrm{ext}}$-neighborhoods of any two distinct vertices of weight at least $t$ are disjoint. Consequently, if $b \ge t$, at most $\Pi = \lfloor (u - (D - a)_+)/(D - b) \rfloor$ vertices besides the heaviest have weight $\ge t$, and setting $c_0 = t - 1$,
+  \begin{equation}\label{eq:even-pack}
+  X \le a + u - 1 + \Pi(b - 1) + \big\lfloor (K - \Pi b(D - b)) R(c_0) \big\rfloor.
+  \end{equation}
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+For~(1), $G[V(C) \cup \{v_1, v_2\}]$ is non-Hamiltonian on $L + 2$ vertices with $\delta \ge 2$. Saturate it to a maximal non-Hamiltonian graph (Bondy--Chv\'atal~\cite{BondyChvatal1976}); every nonedge has degree sum $\le L + 1$. Taking a maximum-degree nonuniversal vertex $v$ and a maximum-degree nonneighbor of $v$ (of degree $i \in [2, L/2]$) yields at least $i$ nonneighbors of $v$ of degree $\le i$, at least $j_i$ of which lie on $C$; each misses at least $L - 1 - i$ others on $C$, giving~(1).
+
+For~(2), a common neighbor in $H_{\mathrm{ext}}$ supplies a $2$-edge path, forbidding shifts $\pm 2$ between masks $A, B$ (Lemma~\ref{lem:even-shifts}). Retaining $t$-subsets of each, we verify directly (and by finite enumeration in \texttt{even/check\_even.py}) that any pair avoiding $\pm 2$ shifts and satisfying $|(A \pm 1) \cap B| \le 1$ contains two distinct internal cycle edges (if a $t$-set has no consecutive pair, removing $A \pm 2$ either leaves fewer than $t$ free positions or forces a unit-shift overlap $\ge 2$; two sets sharing their unique consecutive pair either fail to fit or violate $|(A \pm 1) \cap B| \le 1$), contradicting Lemma~\ref{lem:even-shifts}. For $b \ge t$, disjointness of $H_{\mathrm{ext}}$-neighborhoods bounds the count of additional weight-$\ge t$ vertices by $\Pi$. The convex nonnegative excess $\phi(w) = w - 1 - R(c_0) w(D - w)$ on $[c_0, b]$ is maximized at $b$, expanding $K R(c_0) + \Pi \phi(b)$ to~\eqref{eq:even-pack}.
+\end{proof}
+
+\begin{proposition}[Finite Recurrence for $7 \le k \le 214$]\label{prop:even-mid}
+For every $7 \le k \le 214$, the recurrence~\eqref{eq:even-base}--\eqref{eq:even-pack} yields $f(8k - 3) \le \tau(k)$.
+\end{proposition}
+
+\begin{proof}[Proof by verified integer calculation]
+Implemented verbatim in \texttt{even/check\_even.py} (Python~3, exact signed integer arithmetic, executing all $208$ orders in $4.5$ seconds with zero negative slacks). Representative endpoints include $(k, f(N), \tau(k)) = (7, 458, 459)$, $(8, 599, 609)$, $(9, 773, 781)$, $(10, 955, 975)$, $(11, 1152, 1189)$, $(12, 1372, 1425)$, $(13, 1677, 1683)$, $(14, 1935, 1961)$, $(15, 2216, 2261)$, and $(214, 477609, 486495)$.
+\end{proof}
+
+\section{\texorpdfstring{Long-Cycle Shortening for $3 \le k \le 6$}{Long-Cycle Shortening for 3 ≤ k ≤ 6}}\label{sec:even-small}
+
+To close $3 \le k \le 6$ ($C_6, C_8, C_{10}, C_{12}$) without external Ramsey tables, we run a $2$-connected induction $e(G) \le v(n)$ starting from $v(n) = \binom{n}{2}$ ($n < 2k$) with baseline
+\[
+B_n = \max\left\{ v(n - 1) + k - 1,\; \max_{2 \le i \le \lfloor (n + 1)/2 \rfloor} \big(v(i) + v(n + 1 - i)\big) \right\} \ge n(k - 1).
+\]
+Any minimal counterexample with $e(G) \ge M > B_n$ has $\delta(G) \ge D = M - v(n - 1) \ge k$ and is $2$-connected (cut-vertex and disconnected splits both reduce to $B_n$).
+
+\begin{lemma}[Self-Contained Long Even Cycle]\label{lem:long-even}
+Every $2$-connected graph $G$ of order $n \ge 2k$ with $\delta(G) \ge k \ge 3$ and $e(G) > n(k - 1)$ contains an even cycle of length at least $2k$.
+\end{lemma}
+
+\begin{proof}
+Suppose not, and let $C$ be a longest cycle of length $c$. Any $C$-path (distinct ends on $C$, internal vertices outside $C$) has length $l < k$: both closing arcs have length $\ge l$ by maximality, which suffices if $c < 2k$, while if $c \ge 2k$ then $c$ is odd and one closing arc yields an even cycle of length $\ge 2l$. If $C$ spans $G$, then $c = n$ is odd, and every edge has a unique odd arc on $C$ of length $\le 2k - 3$, giving $d(v) \le 2(k - 1)$ and $e(G) \le n(k - 1)$, contradiction.
+
+Choose a longest path $v_0, \dots, v_p = x$ with $v_0 \in V(C)$ and $v_1, \dots, v_p \notin V(C)$. If $p \ge k$, then $N_G(x) \cap (V(C) \setminus \{v_0\}) = \varnothing$; letting $r$ be the smallest index with $v_r x \in E(G)$, the cycle $J = (v_r, \dots, x, v_r)$ has, for every $r < j \le p$, a $v_r, v_j$-path in $V(J)$ containing $x$ and all neighbors of $x$ (length $\ge k$). By $2$-connectivity (Menger's $2$-path theorem when $r > 0$, or a path from $J - v_0$ to $C - v_0$ when $r = 0$), rerouting along the prefix $v_0 \cdots v_r$ produces a $C$-path of length $\ge k$, contradiction.
+
+Thus $1 \le p < k$. Neighbors of $x$ on $C - v_0$ are nonconsecutive and at distance $\ge p + 1$ from $v_0$ in each direction. If $c < 2k$, at most $2k - 2p - 2$ cycle vertices lie outside the forbidden balls, giving at most $k - p - 1$ neighbors. If $c \ge 2k + 1$ is odd, each neighbor $y \in N_C(x) \setminus \{v_0\}$ has a unique arc from $v_0$ of parity $p + 1$, of length $p + 1 + 2j \le 2k - p - 3$ ($0 \le j \le k - p - 2$). Indices in opposite directions cannot sum to $k - p - 2$ (their arcs would sum to $2k - 2 < c$, closing a $C_{2k}$ via $x$), so reflecting $j \mapsto k - p - 2 - j$ on one side makes the two index sets disjoint in $\{0, \dots, k - p - 2\}$, again yielding at most $k - p - 1$ neighbors on $C - v_0$. Together with at most $p$ neighbors on the path, $d(x) \le k - 1$, contradicting $\delta(G) \ge k$.
+\end{proof}
+
+Choosing a shortest even cycle $F$ of length $m \ge 2k$ in a $C_{2k}$-free counterexample gives $m \ge 2k + 2$ with every even length in $[2k, m - 2]$ forbidden. Labeling $V(F) = \Z_m$, elementary shortcutting bounds chords by shorter distance $2 \le d \le m/2$ (no odd $d \le m - 2k + 1$; at most $2$ starts at $d = 2$; at most $2\lfloor m/4 \rfloor$ starts for remaining $d$, since starts $0, 2$ yield an $(m - 2)$-cycle; and at most $\lfloor m(k - 1)/2 \rfloor$ total chords for $m \ge 4k - 2$), while every exterior mask avoids offset $4$ (so $|A| \le m/2$, and $|A| \le 4$ for $m \ge 4k - 4$).
+
+For $m < \max(14, 4k - 4)$, local DFS enumeration (\texttt{even/small.py}) branches on canonical maximal masks $T$ (with depth limits $b = 2, 2, 2, 1$ for $k = 3, 4, 5, 6$, raised to $b = 8$ at $(3, 8)$ and $b = 3$ at $(4, 10)$, and tie ordering from the second mask onward), sets $u = n - m$, $t = u - |E|$, $a = \sum_{A \in T} |A|$, computes the admissible edge graph $H_{\mathrm{adm}}$ on $Q = F \sqcup E$, the chord conflict graph on $H_{\mathrm{adm}}[F]$ (bounding $h \le \alpha(\text{conflict})$), and the pair-compatibility graph $P_{\mathrm{compat}}$ on $Q$ (whose cliques $\mathcal{U}$ with $|U \cap F| \le r$ cover all remaining $t$ exterior neighborhoods), and tests the three monotone incidence inequalities
+\begin{align*}
+M &\le v(u) + m + h + a + tr, \qquad (D - 2)m \le 2h + a + tr, \\
+M &\le v(t) + m + h + a + e(H_{\mathrm{adm}}[E]) + t \max_{U \in \mathcal{U}} |U|, \\
+c(M - v(u) - m - h - a) + z(D|R| - I_R) &\le t \max_{U \in \mathcal{U}} \big(c|U \cap F| + z|U \cap R|\big)
+\end{align*}
+over $(c, z) \in \{(0,1),(1,1),(2,1),(1,2),(1,3),(1,4)\}$ and test sets $R \subseteq Q$ (where $I_R$ bounds internal incidences on $R$ via the chord conflict graph). Executing \texttt{even/small.py} ($9.1$ seconds) produces:
+\[
+\begin{array}{c|rrrr}
+k & N = 8k - 3 & \text{Enumerated rows} & v(N) & \tau(k) \\ \hline
+3 & 21 & 329 & 69 & 69 \\
+4 & 29 & 764 & 132 & 135 \\
+5 & 37 & 60 & 217 & 221 \\
+6 & 45 & 71 & 317 & 329
+\end{array}
+\]
+Combining Proposition~\ref{prop:c4}, Proposition~\ref{prop:even-215}, Proposition~\ref{prop:even-mid}, and this table proves Theorem~\ref{thm:main}(1) for every $k \ge 2$.
+
+\begin{remark}[Independent Self-Contained Alternative for $k \ge 16$]\label{rem:even-alt}
+Using only Lemma~\ref{lem:long-even}, convex piecewise-linear induction, and two-detour / two-arc shortening (with zero external theorems whatsoever), we also obtained an independent proof of $\ex(8k - 3, C_{2k}) < \frac{1}{3}\binom{8k-3}{2}$ completely by hand for all $k \ge 25$, and down to $k \ge 16$ via a $12$-vertex two-arc certificate ($8{,}830$ forbidden masks, max weight $25/66$) and $5{,}561{,}460$ integer tuples; see Section~\ref{sec:verification}.
+\end{remark}
+
+\part{Sharp Two-Color Stability, Coprime Corollary, and Uniform Strong Bridge}
+
+All proofs in Part~II are $100\%$ computer-free; Theorem~\ref{thm:stability-intro} (for $k \ge 3$), Corollary~\ref{cor:coprime}, and Theorem~\ref{thm:bridge-intro} have been independently machine-checked from first principles in unmodified stock Lean~\texttt{4.33.1}.
+
+\section{\texorpdfstring{Exact Two-Color Stability ($m_0(k) = 3k + 1$)}{Exact Two-Color Stability (m0(k) = 3k + 1)}}\label{sec:stability}
+
+\begin{proof}[Proof of Theorem~\ref{thm:stability-intro}]
+Set $L = 2k + 1$ ($k \ge 2$). We first record a self-contained proof that every red-blue coloring of $K_n$ ($n \ge 3k + 1$) satisfies $\max\{c(R), c(B)\} \ge 2k + 1$ (this is Theorem~1 of Faudree, Lesniak, and Schiermeyer~\cite{FaudreeLesniakSchiermeyer2009}, proved here directly from the even two-color formula $R(C_{2k+2}, C_{2k}) = 3k + 1$ of Rosta~\cite{Rosta1973} and Faudree--Schelp~\cite{FaudreeSchelp1974} so as to close the unverified clique subcase at~\cite[p.~5892]{FaudreeLesniakSchiermeyer2009}). Restrict to $3k + 1$ vertices and suppose $\max\{c(R), c(B)\} \le 2k$. Saturate $R$ (converting blue edges to red) while maintaining $c(R) \le 2k$; this cannot increase $c(B)$. Every remaining blue edge $xy$ closes a red $x,y$-path $P = v_0 \cdots v_r$ of length $r \ge 2k$; since $c(R) \le 2k$, $x$ and $y$ share no red neighbor outside $V(P)$ and for each $1 \le i \le r$ at most one of $v_0 v_i, v_r v_{i-1}$ is red, giving $d_R(x) + d_R(y) \le (3k - r) + r = 3k$, hence $d_B(x) + d_B(y) \ge 3k$. Since $R$ avoids $C_{2k+2}$, $R(C_{2k+2}, C_{2k}) = 3k + 1$ yields a blue $2k$-cycle $C$. Let $H = V \setminus V(C)$ ($|H| = k + 1$).
+\begin{itemize}[leftmargin=1.8em]
+  \item \emph{Blue cycle in $H$:} Let $xy$ lie on a blue cycle $D \subseteq H$ of length $m \ge 3$, and put $A = N_B(x, C)$, $B' = N_B(y, C)$. Distinct $a \in A, b \in B'$ have cyclic distance $\ge m + 1 \ge 4$ on $C$ (else the $(m-1)$-arc of $D$ gives a blue cycle $\ge 2k + 1$). Charging each gap endpoint $2$ if in $A \cap B'$ and $1$ if in $A \triangle B'$ yields $2k \ge 4|A \cap B'| + 2|A \triangle B'| = 2(|A| + |B'|)$, so $d_C(x) + d_C(y) \le k$ (immediate if $|A \cup B'| \le 1$). Together with $d_H(x), d_H(y) \le k$ and $d_B(x) + d_B(y) \ge 3k$, equality forces $d_H(x) = d_H(y) = k$ and $d_C(x) + d_C(y) = k$; repeating on every blue triangle $xyw$ forces $H$ to be a blue $K_{k+1}$ with $d_C(u) = k/2$ for all $u \in H$ (impossible for odd $k$; for even $k \ge 4$, distinct attachments give a blue cycle $\ge 2k + 2$; for $k = 2$, a single common blue neighbor $c_0 \in C$ leaves $H \times (C \setminus \{c_0\})$ as a red $K_{3,3} \supset C_6$).
+  \item \emph{Blue forest with an edge $xy$ in $H$:} Since $H$ is a forest, $d_H(x) + d_H(y) \le k + 1$. Distinct $a \in N_B(x, C)$, $b \in N_B(y, C)$ have cyclic distance $\ge 3$ on $C$, giving $2k \ge 3|A \cap B'| + 2|A \triangle B'| \ge \frac{3}{2}(|A| + |B'|)$ (and $d_C(x) + d_C(y) \le 4k/3$ trivially if $|A \cup B'| \le 1$). Thus $d_B(x) + d_B(y) \le 4k/3 + k + 1 < 3k$, contradiction.
+  \item \emph{Edgeless $H$ in blue:} Then $H$ is a red $K_{k+1}$, forcing $|N_B(H, C)| \ge k + 1$ (else $k$ vertices of $C$ are red-complete to $H$, giving a red $C_{2k+1}$). Thus $N_B(H, C)$ contains consecutive vertices $c_0, c_1$ of $C$ with blue neighbors $x \in N_B(c_0, H)$, $y \in N_B(c_1, H)$ ($x \ne y$, $x c_1$ red, and w.l.o.g.\ $d_B(x) \ge d_B(y)$). Opening $C$ at $c_0 c_1$ and extending by $x$ yields a blue $x, c_1$-path of length $2k$, giving $d_B(x, C) + d_B(c_1, C) \le 2k$. Since $d_B(x) = d_B(x, C)$ and $y c_1 \in E(B)$ gives $d_B(c_1) \ge 3k - d_B(y)$, we have
+  \[
+  3k \le 3k + d_B(x) - d_B(y) \le d_B(x) + d_B(c_1) \le 2k + d_B(c_1, H \setminus \{x\}) \le 3k.
+  \]
+  Equality forces $d_B(x) = d_B(y)$ and $d_B(c_1, H \setminus \{x\}) = k$; symmetrically $d_B(c_0, H \setminus \{y\}) = k$, so any third vertex $z \in H \setminus \{x, y\}$ touches both $c_0, c_1$ in blue, extending $C$ to a blue $C_{2k+1}$.
+\end{itemize}
+
+Now let $(G, B)$ be a $C_L$-free two-coloring of $K_n$ ($n \ge 3k + 1$) with $G$ (green) the denser color. If $G$ is bipartite, its parts are blue cliques of size $\le 2k$ with at most a star of blue cross-edges (two disjoint cross-edges close clique paths of orders $k, k + 1$ into a blue $C_L$). Otherwise, $e(G) \ge n(n - 1)/4 > (n - 1)^2/4 + 1$, so Brandt's theorem~\cite{Brandt1997} forces $c(G) \le 2k$. By the circumference bound above, $B$ contains a cycle of length $\ge L$; let $C = (0, 1, \dots, \ell - 1)$ be a shortest blue cycle of length $\ell \ge 2k + 2$.
+
+Every distance-$2$ chord of $C$ is green (else it shortcuts $C$ to a forbidden blue length $\ell - 1$). If $\ell$ is odd, these chords form a green $C_\ell$, contradicting $c(G) \le 2k$. If $\ell \ge 2k + 4$ is even, distance-$3$ chords are also green; splicing the two even/odd green cycles by replacing $(0,2),(3,5)$ with $(0,3),(2,5)$ yields a green $C_\ell$, again contradicting $c(G) \le 2k$. Hence $\ell = 2k + 2$.
+
+Suppose a blue same-parity chord $(0, j)$ occurs (even $4 \le j \le 2k - 2$, so $k \ge 3$). Then $(2, j + 1)$ is green (else $0, j, j - 1, \dots, 2, j + 1, \dots, \ell - 1, 0$ is a blue $C_L$), and by reflection $(\ell - 2, j - 1)$ is green. Joining the green even path $(2, 4, \dots, \ell - 2)$ to the green odd path stepping by $-2$ from $j - 1$ to $j + 1$ via these two green edges creates a green $C_L$ (distinct endpoints at $k \ge 3$). Hence both parity classes of $C$ are green cliques of size $k + 1$, and their green cross-edges form at most a star.
+
+Deleting the green star center (or an arbitrary vertex if empty) leaves green cliques $A, D$ of orders $k, k + 1$ with complete blue crossing. No vertex outside $A \cup D$ touches both $A$ and $D$ in blue (via a $(2k-1)$-edge alternating blue path). Partition the remaining vertices into $X, Y, Z$ according as they touch $D$, $A$, or neither in blue. Two vertices of $X$ with distinct blue neighbors in $D$ cannot be blue-adjacent (via a $(2k-2)$-edge alternating blue path); if they share a sole blue neighbor in $D$, they are green-complete to $A$ and $k$ vertices of $D$, linking green clique paths of orders $k, k - 1$ into a green $C_L$ (allowed for $k = 2$). The symmetric argument makes $Y$ blue-independent and forces $|Z| \le 1$. A vertex of $Z$ cannot touch both $X$ and $Y$ in blue (via a $(2k-3)$-edge alternating path between their attachments), so it joins one side of $(A \cup X, D \cup Y)$, making blue bipartite. Finally, $K_k \vee \overline{K}_{2k}$ and its complement on $3k$ vertices both contain triangles and avoid $C_L$, proving sharpness $m_0(k) = 3k + 1$.
+\end{proof}
+
+\section{Coprime Off-Diagonal Two-Color Stability}\label{sec:coprime}
+
+\begin{corollary}[Coprime Off-Diagonal Stability]\label{cor:coprime}
+Let $a \ge 3$ and $1 \le b < a$ satisfy $\gcd(2a + 1, 2b) = 1$, and let $(R, B)$ be a two-coloring of $K_m$ avoiding red $C_{2a+1}$ and blue $C_{2b+1}$. Then:
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2em]
+  \item $B$ also avoids $C_{2a+1}$.
+  \item If $m \ge 3a + 1$, there exists a bipartition $P \sqcup Q = V(K_m)$ with $|Q| \le |P| \le 2a$ such that one color is bipartite across $(P, Q)$ and the other forms two cliques on $P, Q$ with at most a star of cross-edges; in particular, $R(C_{2a+1}, C_{2b+1}) \le 4a + 1$.
+  \item If $m \ge \max(3a + 1, 4b + 1)$, then $B$ is \emph{uniquely} forced to be bipartite across $(P, Q)$.
+\end{enumerate}
+\end{corollary}
+
+\begin{proof}
+If $B$ contained a cycle $C = (0, 1, \dots, 2a)$ of length $2a + 1$, every step-$2b$ chord $(i, i + 2b)$ would be red (else it closes a blue $C_{2b+1}$ with the $2b$-edge arc of $C$). Since $\gcd(2a + 1, 2b) = 1$, these red chords form a spanning red $C_{2a+1}$, proving~(1). Assertion~(2) follows immediately by applying Theorem~\ref{thm:stability-intro} with $k = a$ to $(R, B)$. For~(3), if $R$ were bipartite then $P$ and $Q$ would be blue cliques of size at most $2b$, giving $m = |P| + |Q| \le 4b$, a contradiction.
+\end{proof}
+
+\section{\texorpdfstring{Uniform Strong Bridge Theorem ($\max\{\alpha(R), \alpha(B), \alpha(G)\} \le 3k$)}{Uniform Strong Bridge Theorem (max(α(R), α(B), α(G)) ≤ 3k)}}\label{sec:bridge}
+
+Throughout Section~\ref{sec:bridge}, fix an integer $k \ge 4$, set $L = 2k + 1$ and $N = 8k + 1$, and let $(R, B, G)$ be a $C_L$-free three-coloring of $E(K_N)$. We prove Theorem~\ref{thm:bridge-intro} completely by hand.
+
+\begin{lemma}[Green Clique Insertion and Maximal Labelled Forest]\label{lem:insertion}
+Let $P$ be a green clique of order $p = 2k - a$ ($0 \le a \le k - 1$).
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2em]
+  \item \emph{(Linear forest cap.)} Any spanning linear forest on $P$ whose edges are labelled by distinct exterior vertices green-adjacent to both endpoints of their assigned edge has at most $a$ edges.
+  \item \emph{(Insertion.)} If $2 \le r \le k$, $|P| = 2k + 1 - r$, and $r$ distinct exterior vertices have green neighborhoods $S_1, \dots, S_r \subseteq P$ with $|S_i| \ge r$, then $S_1 = \dots = S_r$ is a single $r$-element subset of $P$.
+  \item \emph{(Anchor trimming.)} For any exterior pool $W$, let a maximal labelled linear forest on $P$ from $W$ use $e \le a$ labels $F \subseteq W$. Retaining every isolated vertex and exactly one endpoint of each nontrivial path gives $A' \subseteq P$ of size $p - e$ such that every $w \in W \setminus F$ has $d_G(w, A') \le 1$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+For~(1), if $e \ge a + 1$, keep $a + 1$ edges of the forest, concatenate its component paths (including isolates) into a Hamiltonian cycle of $K_p$ ($p \ge a + 2 \ge 3$), and subdivide each retained edge by its label to obtain a green $C_{p + a + 1} = C_L$.
+
+For~(2), order the $r$ neighborhoods with a set of size $> r$ last if one exists; otherwise, unless all sets coincide, place distinct sets first and last and pick the first edge inside $S_1$ using an endpoint in $S_1 \setminus S_r$ (possible as $|S_1| \ge 2$). After selecting $h$ edges ($1 \le h < r$) forming $t$ nontrivial paths ($h - t$ internal vertices), any two noninternal vertices in distinct components can be joined to extend the linear forest. Failure at step $h + 1$ forces the noninternal vertices of $S_{h+1}$ to lie in one component, giving $r \le |S_{h+1}| \le (h - t) + 2 \le h + 1 \le r$. Equality forces $h = r - 1$, $t = 1$, and $S_r$ equal to the $r$ vertices of that unique path, contradicting either $|S_r| > r$ or the first edge having an endpoint outside $S_r$. Hence all $r$ edges can be selected, contradicting~(1).
+
+For~(3), a path of $h > 0$ edges loses $h - 1$ internal vertices plus one endpoint ($h$ vertices total), so $|A'| = p - e$. Two green neighbors in $A'$ for any $w \in W \setminus F$ would lie in distinct components of the forest, contradicting maximality.
+\end{proof}
+
+Note that by Lemma~\ref{lem:insertion}(1)--(2), at most $a$ exterior vertices have $d_G(\cdot, P) > a + 1$ (for $a = 0$, every exterior vertex has at most $1$ green neighbor in $K_{2k}$).
+
+\begin{lemma}[Three-Anchor Hall Paths]\label{lem:hall-anchors}
+Let $U$ be a set of candidates disjoint from an anchor set $A$, calling any non-red edge between $U$ and $A$ a \emph{miss}. Fix distinct $u, v \in U$ and $\ell \in \{k - 2, k - 1, k\}$. Each of the following guarantees a simple alternating red $u,v$-path of length $2\ell$ through $A \cup U$ \textup{(}or $P \cup U$ in Anchor~C\textup{)}:
+\begin{enumerate}[label=\textbf{Anchor~\Alph*.},leftmargin=*,align=left]
+  \item $|U| \ge 2k + 1$, $|A| \ge k + 2$, and every $w \in U$ has at most $2$ misses in $A$.
+  \item $|A| \ge k + 1$, every $w \in U$ has at most $2$ misses in $A$, and at least $k - 1$ vertices of $U \setminus \{u, v\}$ each have at most $1$ miss in $A$.
+  \item $k \ge 5$ is odd, $A \subseteq P$ with $|P| = p_0 = (3k + 1)/2$, $|A| \ge k + 1$, $U \cap P = \varnothing$, every $w \in U$ has at most $2$ misses in $A$, and $U$ contains at least $2k + 1$ designated vertices each of Type~I \textup{(}$\le 1$ miss in $A$\textup{)} or Type~II \textup{(}$\le 2$ misses in all of $P$\textup{)}.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+Choosing $\ell - 1$ distinct helpers $w_1, \dots, w_{\ell - 1} \in U \setminus \{u, v\}$ (with $w_0 = u, w_\ell = v$), let $T_i$ be the common red neighbors of $w_{i-1}, w_i$ in the positions allowed for gap $i$ ($1 \le i \le \ell$). By Hall's marriage theorem~\cite{Hall1935}, distinct representatives $z_i \in T_i$ exist iff every $t$-subfamily has union size $\ge t$.
+
+\emph{Anchor~A.} Restrict to $k + 2$ positions of $A$ and pad each miss set to size $2$. Every gap has size $\ge k - 2$. Among the $\ge 2k - 1$ helpers in $U \setminus \{u, v\}$, there are $4k - 2 > 2(k + 2)$ miss incidences, so three helpers share a common missed position (counting repeated miss-pairs with multiplicity). For $\ell = k$, place these three helpers first (grouping equal pairs adjacently) and fill the remaining $k - 4$ slots arbitrarily ($k - 1 \ge 3$ slots). The two gaps between these three helpers each have size $\ge k - 1$ and union size $\ge k$ (adjacent equal pairs yield size $k$; distinct $\{a,b\},\{a,c\},\{a,d\}$ yield union missing only $\{a,c\}$). Every subfamily of size $\le k - 2$ meets Hall's condition by $|T_i| \ge k - 2$; any $k - 1$ gaps include an improved gap; all $k$ include both. For $\ell = k - 1$, place two of the triple first; for $\ell = k - 2$, any $k - 3$ helpers suffice.
+
+\emph{Anchor~B.} Restrict to $k + 1$ positions, choose $\ell - 1$ helpers of $\le 1$ miss, and pad their misses to singletons. End gaps have size $\ge k - 2 \ge 2$ and middle gaps $\ge k - 1$. For $\ell = k$, place two helpers with identical misses first if possible (gap size $k$); otherwise the first three have distinct misses and their two gaps have union size $k$, establishing Hall's condition.
+
+\emph{Anchor~C.} Assign overlaps to Type~I. Excluding $u, v$ leaves $\ge 2k - 1$ designated helpers. If $\ge k - 1$ are Type~I, Anchor~B applies. Otherwise $\ge k + 1$ are Type~II; allow end gaps a fixed $(k + 1)$-subset of $A$ and middle gaps all of $P$, applying Hall's theorem once on $P$. End gaps have size $\ge k - 3 \ge 2$, and middle gaps have size $\ge p_0 - 4 = (3k - 7)/2 \ge k$ for $k \ge 7$. At $k = 5$ ($p_0 = 8$), middle gaps have size $\ge 4$, and $6$ available Type~II helpers have $12 > 8$ padded miss incidences, yielding two helpers with intersecting miss pairs; placing them consecutively creates a middle gap of size $\ge 5$, closing the full family.
+\end{proof}
+
+\begin{lemma}[Deficit Extension]\label{lem:deficit-gen}
+Suppose $\alpha(R) \le m$ and $H, U, Q, Y_0$ are pairwise disjoint subsets of $V(K_N)$ with $U, Q$ red-independent, $|U| = m - d$ ($d \ge 0$), and every two distinct vertices of $U$ joined inside $H \cup U$ by red paths of lengths $2k - 2$ and $2k - 4$. If every $z \in Y_0$ has $d_R(z, Q) \ge d + 2$, then $U \cup Y_0$ is red-independent and $|Y_0| \le d$.
+\end{lemma}
+
+\begin{proof}
+For every $T \subseteq Q$, red-independence of $T \cup (U \setminus N_R(T, U))$ gives $|N_R(T, U)| \ge |T| - d$. Setting $T_z = N_R(z, Q)$, $|N_R(T_z, U)| \ge 2$ forbids any red edge $zu$ ($u \in U$) via a $(2k-2)$-edge path in $H \cup U$ from a second neighbor $u' \in N_R(T_z, U)$. Moreover, $E_R(T_z, U)$ contains a $2$-edge matching (otherwise it is a star centered in $U$, contradicting $|N_R(T_z, U)| \ge 2$, or in $T_z$, violating $|N_R(T_z \setminus \{q\}, U)| \ge 1$). For distinct $z, z' \in Y_0$, if no red edge for $z'$ is disjoint from a $2$-matching $\{q_1 u_1, q_2 u_2\}$ for $z$, then $z'$'s $2$-matching must be $\{q_1 u_2, q_2 u_1\}$, both edges of which are also available to $z$; thus disjoint red edges $qu, q'u'$ exist with $q \in T_z, q' \in T_{z'}$, forbidding red $zz'$ via the $(2k-4)$-edge path between $u$ and $u'$. Hence $U \cup Y_0$ is red-independent and $|Y_0| \le m - |U| = d$.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:bridge-intro}]
+Suppose $m = \max\{\alpha(R), \alpha(B), \alpha(G)\} \ge 3k + 1$. Name a maximizing color red, pick a maximum red-independent set $I$ ($|I| = m$), and set $J = V(K_N) \setminus I$. By Theorem~\ref{thm:stability-intro}, relabeling blue and green if necessary, $I = P \sqcup Q$ with green cliques $p = |P| \ge q = |Q|$ and at most a green cross-star:
+\[
+p = 2k - a, \quad q = 2k - b, \quad s = a + b \le k - 1, \quad 0 \le a \le b, \quad m = 4k - s, \quad |J| = 4k + 1 + s.
+\]
+Call a nonempty green cross-star \emph{partial} if its center has a blue cross-neighbor, and \emph{universal} otherwise (green-complete to $I \setminus \{c\}$). In the universal case, place $c$ on the larger remaining core (calling the enlarged clique $P$, of size $\le 2k$ by $C_L$-exclusion, while the other has size $\ge m - 2k \ge k + 1$), so $p > q$ and $c \in P$. When $a = 0$, Lemma~\ref{lem:insertion}(1) forces any green cross-star to be centered in $P$ (and at most $1$ green cross-edge when $a = b = 0$).
+
+Set $D \subseteq P$ by deleting a universal center from $P$ whenever present, deleting a partial center when $a = 0, b \ge 1$ (or an arbitrary vertex if $a = 0, b = 1$ with empty star), and setting $D = P$ otherwise; write $\delta_0 = p - |D| \in \{0, 1\}$. Note that any complete blue bipartite core with both sides $\ge k$ supplies alternating blue paths of lengths $2k - 1$ (opposite sides) and $2k - 2$ (same side).
+
+\emph{Orientation when $2p - 2k - \delta_0 < k + 2$.} Here $m = 3k + 1$, $|J| = 5k$, and $2p - 2k - \delta_0 = k + 1$:
+\begin{itemize}[leftmargin=1.8em]
+  \item \emph{Odd $k$, $\delta_0 = 0$:} $p = q = (3k + 1)/2$, $a = b = (k - 1)/2$ (no universal center). Call $z \in J$ \emph{good} for a clique if $z$ has no blue neighbor there or at most $1$ blue and at most $1$ green neighbor there. Every $z \in J$ is good for at least one of $P, Q$: if $z$ touches both in blue, there must be a partial star (temporarily call its center's side $P_1$ and center $c$), forcing $c$ to be $z$'s sole blue neighbor in $P_1$ and $z$ to have at most $1$ blue neighbor in $Q_1$ (else a blue neighbor $r \in N_B(c, Q_1)$ and a distinct $t \in N_B(z, Q_1)$ close a $(2k-2)$-edge blue path via $t, z, c, r$). Fixing a green cross-edge $c d_0$, $z$ cannot have green neighbors $u \in P_1 \setminus \{c\}$ and $v \in Q_1 \setminus \{d_0\}$ (linking green $k$-vertex clique paths via $c d_0$ and $v, z, u$ gives a green $C_L$). Thus $z$ has either $0$ green neighbors in $P_1$ or $\le 1$ in $Q_1$. By averaging, choose $P$ to be the side good for $\ge \lceil 5k/2 \rceil$ vertices of $J$, and set $D = P$.
+  \item \emph{Even $k$, $\delta_0 = 1$:} $a = (k - 2)/2 \ge 1$, $b = k/2$, with universal center $c$ and equal cores of size $3k/2$ completely blue-crossed. Every $z \in J$ misses at least one core in blue; choose $D$ to be the core missed in blue by $\ge \lceil 5k/2 \rceil$ vertices, set $P = D \cup \{c\}$, and let $Q$ be the other core.
+\end{itemize}
+
+Now define $Y = \{z \in J : d_B(z, D) \ge 2\}$, $y = |Y|$, and $W = J \setminus Y$. We verify that $Q \cup Y$ is blue-independent (hence $y \le m - q = p$): if $D \times Q$ is blue-complete, opposite/same-side blue paths of lengths $2k - 1, 2k - 2$ prove this directly; if $D = P$ retains a partial center $c \in P$, every $z \in Y$ touches $P \setminus \{c\}$ in blue, and a blue path starting at $c$ steps via its surviving blue neighbor in $Q$; if a partial center $c \in Q$ exists, $P \times (Q \setminus \{c\})$ forbids edges inside $Y$ and to $Q \setminus \{c\}$, while a blue edge $zc$ ($z \in Y$) closes via a blue neighbor $r \in N_B(c, P)$, a distinct $t \in N_B(z, P)$, and a $(2k-2)$-edge blue path in $P \times (Q \setminus \{c\})$.
+
+Apply Lemma~\ref{lem:insertion}(3) on $P$ with pool $W$ (forest of $e \le a$ labels $F$, retained set $A'$), and set $A = A' \cap D$, $U = W \setminus F$. Then $|A| \ge p - e - \delta_0 \ge 2p - 2k - \delta_0$, $|U| = |J| - y - e \ge 2k + 1 + s$, and every $u \in U$ has at most $2$ misses in $A$. If $2p - 2k - \delta_0 \ge k + 2$, Anchor~A of Lemma~\ref{lem:hall-anchors} applies. In the odd exceptional case, at least $\lceil 5k/2 \rceil - (k - 1)/2 = 2k + 1$ good vertices survive in $U$ (zero-blue ones are Type~I, remaining good ones are Type~II), so Anchor~C applies; in the even exceptional case, $\ge \lceil 5k/2 \rceil - (k - 2)/2 = 2k + 1$ vertices with zero blue neighbors in $D$ survive in $U$ (at most $1$ miss in $A$), so Anchor~B applies. Hence every distinct pair in $U$ has red paths of lengths $2k - 4, 2k - 2, 2k$ in $P \cup U$, making $U$ red-independent with deficit
+\[
+0 \le d = m - |U| = y + e - 2s - 1 \le 2k - 2s - 1.
+\]
+
+\emph{Case 1: $a \ge 1$.} By Lemma~\ref{lem:insertion}(1)--(2) on $Q$, at least $y - b$ vertices of $Y$ have $d_G(\cdot, Q) \le b + 1$, hence $d_R(\cdot, Q) \ge 2k - 2b - 1 \ge d + 2$ (as $(2k - 2b - 1) - (d + 2) \ge 2a - 2 \ge 0$), while $(y - b) - d = 2s + 1 - b - e \ge s + 1 > 0$, contradicting Lemma~\ref{lem:deficit-gen}.
+
+\emph{Case 2: $a = 0, b \ge 2$.} Here $p = 2k$, $e = 0$, $U = J \setminus Y$, and $d = y - 2b - 1$. If $y \le 2k - 2$, the same $y - b = d + b + 1 > d$ vertices have $d_R(\cdot, Q) \ge 2k - 2b - 1 \ge d + 2$, contradicting Lemma~\ref{lem:deficit-gen}. Thus $y \in \{2k - 1, 2k\}$. If $q + y \ge 3k + 1$, applying Theorem~\ref{thm:stability-intro} to the blue-free graph $Q \cup Y$ (green contains a triangle in $Q$, so red is bipartite across two green cliques of size $\le 2k$ with a green cross-star) yields at least $q + y - 2k - 1 = d + b > d$ vertices of $Y$ with $d_R(\cdot, Q) \ge q - 1 \ge d + 2$ (since $q - 1 - (d + 2) = 2k + b - y - 2 \ge 0$), contradicting Lemma~\ref{lem:deficit-gen}. Otherwise $q + y < 3k + 1$, forcing $q = k + 1$, $b = k - 1$, $y = 2k - 1$, $d = 0$, and $|U| = m = 3k + 1$. By Lemma~\ref{lem:deficit-gen}, every $z \in Y$ has $d_R(z, Q) \le 1$, hence $d_G(z, Q) \ge k$; applying Lemma~\ref{lem:insertion}(2) with $r = k$ to all $k$-subsets of $Y$ forces all $z \in Y$ to share a common green $k$-set $Q_0 = \{a_1, \dots, a_k\} \subset Q$ and be red-adjacent to the remaining vertex $q_0 \in Q \setminus Q_0$. No green edge $x_1 x_2$ occurs inside $Y$ (else $a_1, x_1, x_2, a_2, x_3, a_3, \dots, x_k, a_k, q_0, a_1$ is a green $C_L$). Hence $L_0 = Y \cup \{q_0\}$ is a red $K_{2k}$; every vertex of $L_0$ must have a red neighbor in $U$, and no two can have distinct red neighbors in $U$ (closing a $(2k-2)$-edge red path in $P \cup U$), forcing a single common red neighbor in $U$ and a red $K_{2k+1}$, contradiction.
+
+\emph{Case 3: $a = 0, b \in \{0, 1\}$.} Here $|D| = |Q| = 2k - b$, $|J| = 4k + 1 + b$, $m = 4k - b$, and $D \times Q$ has at most $1$ green edge (none if $b = 1$, at most $1$ if $b = 0$). Set $X = \{z \in J : d_B(z, Q) \ge 2\}$ ($x = |X|$). The blue-independence argument above applies symmetrically in both directions (when $b = 0$ with a single green cross-edge, the partial-center argument applies with $D$ and $Q$ interchanged), giving $X \cap Y = \varnothing$ and $x, y \le 2k$. Applying Lemma~\ref{lem:insertion}(3) on $Q$ to $J \setminus X$ (at most $e_Q \le b$ labels $F_Q$, retained anchor $A_Q$ of size $2k - b - e_Q \ge 2k - 2 \ge k + 2$) gives $V = (J \setminus X) \setminus F_Q$ and $f = |F_Q \cap Y|$ with $|U| \ge 2k + 1 + b$, $|V| \ge 2k + 1$, $|U \cap V| = |J| - x - y - e_Q + f \ge 1$, and $|U \cup V| = |J| - f \ge 4k + 1$. Both $U$ and $V$ are red-independent by Anchor~A. Fixing $w \in U \cap V$, any $u \in U \setminus V$ and $v \in V \setminus U$ are joined by a $4$-edge red path $u, z_1, h, z_2, w$ through $D$ (picking $h \in U \setminus \{u, w\}$; each gap has $\ge |D| - 4 \ge k - 2 \ge 2$ choices) concatenated with a $(2k - 4)$-edge red path from $w$ to $v$ through $A_Q$ using $k - 3$ distinct helpers in $V \setminus \{w, v, h\}$ (each gap has $\ge |A_Q| - 4 \ge k - 2$ choices, chosen greedily). Since $D \cap A_Q = \varnothing$ and $h$ is excluded from the second path, this is a simple $2k$-edge red path forbidding $uv \in E(R)$. Thus $U \cup V$ is red-independent of size $\ge 4k + 1 > m$, the final contradiction.
+\end{proof}
+
+\part{\texorpdfstring{Exact Odd Cycles for $2 \le k \le 13$ ($C_5$ through $C_{27}$)}{Exact Odd Cycles for 2 ≤ k ≤ 13 (C5 through C27)}}
+
+\section{\texorpdfstring{Small Odd Cycles $C_5$, $C_7$, and $C_9$}{Small Odd Cycles C5, C7, and C9}}\label{sec:odd-small}
+
+For $k = 2$ and $k = 3$, the exact equalities $R_3(C_5) = 17$ and $R_3(C_7) = 25$ were established by Yang and Rowlinson~\cite{YangRowlinson1992} and Faudree, Schelten, and Schiermeyer~\cite{FaudreeScheltenSchiermeyer2003}, respectively.
+
+For $k = 4$, we establish $R_3(C_9) = 33$ via two independent arguments documented in full in our companion manuscript~\cite{RussellC9} and certified end-to-end in stock Lean~\texttt{4.33.1} (Section~\ref{sec:verification}):
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2em]
+  \item \emph{Primary $C_{10}$-classification proof:} By Theorem~\ref{thm:bridge-intro} at $k = 4$, every color class $R$ in a $C_9$-free three-coloring of $K_{33}$ has $\alpha(R) \le 12$. If $R$ contains two disjoint independent $5$-sets with $\ge 22$ cross-edges, iterated expansion yields $e(R) \le 173$ (computer-free). Otherwise, a single five-second $D_{20}$-canonical classification of all $2{,}364$ $C_9$-free spanning supergraphs of $C_{10}$ ($538$ exceptional) together with a computer-free $\{C_9, C_{10}\}$-free bound ($e(H) \le 91$ on $23$ vertices, $e(G) \le 175$ on $33$ vertices) proves $e(R) \le 175$. Thus $e(R) + e(B) + e(G) \le 525 < 528 = \binom{33}{2}$.
+  \item \emph{Independent online-RUP second proof:} Avoiding $C_{10}$ classification completely, a hereditary induction $e(G_t) \le M(t)$ ($1 \le t \le 33$, $M(33) = 175$) using only Kopylov~\cite{Kopylov1977}, Brandt~\cite{Brandt1997}, and Voss--Zuluaga~\cite{VossZuluaga1977} (all strictly $2$-connected) closes the sparse branch via $44$ online-RUP-verified \texttt{CaDiCaL~3.1.0} refutations (executing in $8.03$ seconds).
+\end{enumerate}
+
+\section{\texorpdfstring{Dense Branch~A for $5 \le k \le 23$}{Dense Branch A for 5 ≤ k ≤ 23}}\label{sec:dense-a}
+
+Throughout Sections~\ref{sec:dense-a}--\ref{sec:sparse-b}, fix $k \ge 5$, set $L = 2k + 1$, $N = 8k + 1$, and $m_0 = k + 1$. In a $C_L$-free graph $G$ on $N$ vertices with $\alpha(G) \le 3k$, call a pair $(A, B)$ of disjoint independent $m_0$-sets a \emph{dense seed} if $e(A, B) \ge m_0^2 - k + 1 = m_0^2 - (m_0 - 2)$ (i.e., at most $m_0 - 2$ missing cross-edges, called \emph{holes}).
+
+\begin{theorem}[Sharp Dense Seed Closure]\label{thm:dense-a}
+For every integer $5 \le k \le 23$, every $C_{2k+1}$-free graph $G$ on $N = 8k + 1$ vertices with $\alpha(G) \le 3k$ containing a dense seed satisfies
+\[
+e(G) \le 11k^2 - 7k + 11 < \frac{1}{3}\binom{8k + 1}{2},
+\]
+with equality attained for every $k \ge 5$.
+\end{theorem}
+
+\begin{lemma}[Alternating Path Repair]\label{lem:path-repair}
+In $K_{m_0, m_0}$ with at most $m_0 - 2$ missing edges, every two distinct prescribed endpoints are joined by a simple alternating path of every length in $\{2, 4, \dots, 2m_0 - 4\}$ \textup{(}same side\textup{)} and $\{3, 5, \dots, 2m_0 - 3\}$ \textup{(}opposite sides\textup{)}.
+\end{lemma}
+
+\begin{proof}
+Fix endpoints and a required length $\ell$, and choose a simple alternating path $v_0, \dots, v_\ell$ in $K_{m_0, m_0}$ minimizing the number of holes it traverses. If edge $i = v_{i-1} v_i$ is a hole, consider two families of single-step modifications that discard edge $i$ and introduce two new edges while preserving endpoints, length, and simplicity:
+\begin{itemize}[leftmargin=1.8em]
+  \item For every $1 \le j \le \ell$ with $|i - j| \ge 3$ odd, reverse the subpath $v_{\min(i,j)}, \dots, v_{\max(i,j)-1}$, replacing edges $i, j$ by $v_{i-1} v_{j-1}$ and $v_i v_j$.
+  \item For each internal endpoint of edge $i$, replace it by any unused vertex in its part.
+\end{itemize}
+Distinct reversals introduce pairwise disjoint pairs of new edges (their partners at $v_{i-1}$ and $v_i$ are distinct), and each replacement edge touches a unique unused vertex. Hence if every modification failed to reduce the hole count, each modification would require its own distinct additional hole outside edge $i$. Counting reversals plus replacements across all five parities and positions of edge $i$ gives at least $m_0 - 2$ modifications whenever $\ell \le 2m_0 - 3$ (specifically: for $\ell = 2s$, $(s - 1) + (m_0 - s) = m_0 - 1$ at end edges and $(s - 2) + (2m_0 - 2s - 1) = 2m_0 - s - 3 \ge m_0 - 1$ internally; for $\ell = 2s + 1$, $(s - 1) + (m_0 - s - 1) = m_0 - 2$ at end edges and at least $(s - 2) + (2m_0 - 2s - 2) = 2m_0 - s - 4 \ge m_0 - 2$ internally). Since at most $m_0 - 3$ other holes exist, some modification succeeds, contradicting minimality.
+\end{proof}
+
+\begin{lemma}[Three-Stage Path-Preserving Expansion]\label{lem:three-exp}
+Starting from a dense seed at stage $0$, define stage $j + 1$ \textup{(}$j \in \{0, 1, 2\}$\textup{)} by simultaneously adjoining to each side every outside vertex having at least $2$ neighbors on the opposite stage-$j$ side. At every stage $j \in \{0, 1, 2, 3\}$, both sides are independent and every pair of distinct vertices in the stage-$j$ core admits alternating paths inside the core of all even lengths in $[2 + 2j, 2k - 2]$ \textup{(}same side\textup{)} and odd lengths in $[3 + 2j, 2k - 1]$ \textup{(}opposite sides\textup{)}.
+\end{lemma}
+
+\begin{proof}
+Stage~$0$ holds by Lemma~\ref{lem:path-repair} (since $2m_0 - 4 = 2k - 2$ and $2m_0 - 3 = 2k - 1$). At stage $j \le 2$, the $(2k - 1)$-edge opposite-side paths forbid any external vertex from touching both sides; the $(2k - 2)$-edge same-side paths forbid edges between two additions to the same side (each having $\ge 2$ opposite neighbors). New paths of length in $[4 + 2j, 2k - 1]$ are obtained by stepping $0, 1,$ or $2$ times from new endpoints into distinct old neighbors and invoking a stage-$j$ path shorter by $0, 1,$ or $2$.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:dense-a}]
+Choose a dense seed maximizing the order $a + d$ of its stage-$1$ expansion $(A', B')$ ($m_0 \le d \le a \le 3k$, $w = N - a - d$). Let $(P, Q) = (A' \cup Y, B' \cup X)$ be the stage-$2$ expansion with $x = |X|$, $y = |Y|$, $p = a + y \le 3k$, $q = d + x \le 3k$, and remainder $Z = V(G) \setminus (P \cup Q)$ of order $r = w - x - y$. Notice $x = 0$ if $a = m_0$ and $y = 0$ if $d = m_0$. Partitioning any independent subset of $Z$ by a side of $(P, Q)$ missed by each vertex yields $\alpha(G[Z]) \le (3k - p) + (3k - q) = r - (2k + 1)$, forcing $r \ge 2k + 3$ (as $r = 2k + 1$ gives $\alpha = 0$ and $r = 2k + 2$ forces $K_{2k+2} \supset C_L$).
+
+Counting edges inside $P \cup Q$ gives $e(G[P \cup Q]) \le ad + (a - k)x + (d - k)y + xy$, while stage-$3$ expansion caps high-attachment vertices in $Z$ by $3k - d - x$ and $3k - a - y$, yielding $e(Z, P \cup Q) \le r + y(3k - d - x) + x(3k - a - y)$. Adding any valid upper bound $e(G[Z]) \le F(r)$ cancels $ax$ and $dy$:
+\begin{equation}\label{eq:dense-master}
+e(G) \le ad + w + (2k - 1)(x + y) - xy + F(r).
+\end{equation}
+
+We apply three valid remainder bounds $F(r)$:
+\begin{enumerate}[label=\textup{(\alph*)},leftmargin=2em]
+  \item \emph{Unrestricted F\"uredi--Gunderson bound~\cite{FurediGunderson2015}:} For all $t \ge 1$, every $C_{2k+1}$-free graph on $t$ vertices has at most $f_k(t)$ edges, where $f_k(t) = \binom{t}{2}$ ($t \le 2k$), $\binom{2k}{2} + \binom{t - 2k + 1}{2}$ ($2k < t < 4k$), and $\lfloor t^2 / 4 \rfloor$ ($t \ge 4k$).
+  \item \emph{Smallest remainder $r = 2k + 3$:} Here $\alpha(G[Z]) \le 2$ and $p + q = 6k - 2$. If $G[Z]$ is $2$-connected, standard longest-cycle rotation shows $G[Z]$ is Hamiltonian (two successors on a longest cycle plus a vertex outside form an independent triple), so Brandt's theorem~\cite{Brandt1997} gives $e(G[Z]) \le \lfloor (r - 1)^2/4 \rfloor + 1 \le F_{\min} := \binom{2k - 1}{2} + 6$. The cut-vertex case cannot occur: if $G[Z]$ has a cut-vertex $v$, then $G[Z] - v$ consists of two cliques $L_1, L_2$; adjacent vertices in $Z$ attaching to the same side share a single neighbor there (via stage-$2$ length-$(2k-2)$ paths), so if one side has size $3k$ all of $Z$ shares one neighbor (giving a $C_L$ along a spanning path), while if $p = q = 3k - 1$ nonadjacent neighbors $u \in L_1, w \in L_2$ of $v$ attach to opposite sides, closing a stage-$2$ length-$(2k-3)$ path via $u, v, w$. If $G[Z]$ is disconnected, it is a union of two cliques, neither of order $\ge 2k$ (two attachments to the same side share a neighbor and close a Hamiltonian path into $C_L$), so convexity gives $e(G[Z]) \le \binom{2k - 1}{2} + \binom{4}{2} = F_{\min}$.
+  \item \emph{Large remainders $4k \le r \le 6k - 1$:} Let $H(t)$ bound the maximum edges in a $C_L$-free, dense-seed-free graph of order $t$ ($H(t) = f_k(t)$ for $t < 4k$), computed inductively via split bounds, bipartite averaging $J(t) = \max\{k(t - k), \lfloor \lfloor t^2/4 \rfloor (m_0^2 - k)/m_0^2 \rfloor\}$, Brandt--Kopylov $B(t)$, and Voss--Zuluaga peeling (handling $\delta \ge t/2$ via Dirac's theorem and Bondy~\cite{Bondy1971}) on a shortest odd cycle $\ell \ge 2k + 3$ (whose chords satisfy $h \le 2 + (k - 2)\lfloor \ell/2 \rfloor$ and external edges $X \le (t - \ell)\lfloor \ell/2 \rfloor$). If $G[Z]$ itself contains a dense seed, maximality of $a + d$ bounds its stage-$1$ expansion in $G$ by $a + d \le N - r$, so deleting that seed leaves an unrestricted graph and yields
+  \[
+  F_{\max}(r) = \min\big\{f_k(r),\; \max\big(H(r),\; m_0^2 + r - 2m_0 + k(6k - 1 - r) + f_k(r - 2m_0)\big)\big\}.
+  \]
+\end{enumerate}
+
+Evaluating~\eqref{eq:dense-master} over all valid quadruples $(a, d, x, y)$ (\texttt{odd/dense.py}, executing in $1.6$ seconds across all $5 \le k \le 23$, checking up to $550{,}319$ quadruples at $k = 23$) yields the refined maximum $11k^2 - 7k + 11$ for every $5 \le k \le 23$, attained at $(a, d, x, y, r) = (3k - 1, 3k - 1, 0, 0, 2k + 3)$ (uniquely for $6 \le k \le 23$, and tied in the parameter bound only with $(14, 13, 0, 0, 14)$ at $k = 5$; note that the refinement $H(t)$ is needed for the sharp formula $11k^2 - 7k + 11$ on $5 \le k \le 10$, whereas for the Ramsey threshold $E = \lfloor (\binom{N}{2} - 1)/3 \rfloor$ it is required only at $k = 5$):
+\[
+\begin{array}{c|rrrrrrrrrrr}
+k & 5 & 6 & 7 & 8 & 9 & 10 & 11 & 12 & 13 & \dots & 23 \\ \hline
+\text{Refined max } e(G) & 251 & 365 & 501 & 659 & 839 & 1041 & 1265 & 1511 & 1779 & \dots & 5669 \\
+\lfloor (\binom{N}{2} - 1)/3 \rfloor & 273 & 391 & 531 & 693 & 875 & 1079 & 1305 & 1551 & 1819 & \dots & 5673
+\end{array}
+\]
+Equality is attained for every $k \ge 5$ by gluing $K_{2k}$ to one side of $K_{3k-1, 3k-1}$ and $K_5$ to the opposite side (order $8k + 1$, $C_{2k+1}$-free, $\alpha = 3k$, and $e = (3k - 1)^2 + \binom{2k}{2} + 10 = 11k^2 - 7k + 11$). Since $\frac{1}{3}\binom{8k+1}{2} - (11k^2 - 7k + 11) = (-k^2 + 25k - 33)/3 > 0$ for all $5 \le k \le 23$ (and negative at $k = 24$, where $6{,}179 > 6{,}176$), this single-graph bound is sharp precisely through $k = 23$.
+\end{proof}
+
+\section{\texorpdfstring{Sparse Branch~B for $5 \le k \le 13$ ($R_3(C_{11}) = 41$ through $R_3(C_{27}) = 105$)}{Sparse Branch B for 5 ≤ k ≤ 13 (R3(C11) = 41 through R3(C27) = 105)}}\label{sec:sparse-b}
+
+\begin{theorem}[Sparse Branch~B Closure for $5 \le k \le 13$]\label{thm:sparse-b}
+For every integer $5 \le k \le 13$, every $C_{2k+1}$-free graph $G$ on $N = 8k + 1$ vertices with $\alpha(G) \le 3k$ containing no dense seed satisfies $e(G) \le M_k(N) \le \lfloor (\binom{N}{2} - 1)/3 \rfloor$. Combined with Theorems~\ref{thm:bridge-intro} and~\ref{thm:dense-a}, this proves $R_3(C_{2k+1}) = 8k + 1$ for every $5 \le k \le 13$.
+\end{theorem}
+
+\begin{proof}
+All three hypotheses ($C_{2k+1}$-free, $\alpha(G) \le 3k$, dense-seed-free) are hereditary on induced subgraphs. For each fixed $k \in \{5, \dots, 13\}$, we prove $e(G_t) \le M_k(t)$ inductively for $0 \le t \le N$, initialized by $M_k(t) = \binom{t}{2}$ for $0 \le t \le 2k$.
+
+\emph{1. Reduction to $2$-connected nonbipartite graphs ($t > 2k$).} Enforcing monotonicity together with $M_k(i) + M_k(t - i) \le M_k(t)$ ($1 \le i < t$) and $M_k(i) + M_k(t + 1 - i) \le M_k(t)$ ($2 \le i < t$) eliminates disconnected graphs and graphs with a cut-vertex. For bipartite subgraphs (part sizes $a, b \le 3k$), the floor double-counting table $z(a, b)$ initialized by $z(a, b) \le ab$ and $z(k + 1, k + 1) \le (k + 1)^2 - k$ via $z(a, b) \le \lfloor a z(a - 1, b)/(a - 1) \rfloor$ (and symmetrically in $b$) bounds every $a \times b$ bipartite subgraph below $M_k(a + b)$.
+
+\emph{2. Base range $2k + 1 \le t \le 4k$.} By Brandt~\cite{Brandt1997} and Kopylov~\cite{Kopylov1977} (see F\"uredi--Gunderson~\cite[equations~(3)--(4)]{FurediGunderson2015}), every $2$-connected nonbipartite $C_{2k+1}$-free graph on $t \ge 2k + 1$ vertices satisfies
+\[
+e(G_t) \le B(t) := \max\left\{ \left\lfloor \frac{(t - 1)^2}{4} \right\rfloor + 1,\; \binom{2k - 1}{2} + 2(t - 2k + 1),\; kt - \binom{k + 1}{2} \right\}.
+\]
+
+\emph{3. Peeling and shortest long odd cycle ($4k < t \le N$).} In a minimal counterexample ($e(G_t) \ge M_k(t) + 1$), vertex deletion gives $\delta(G_t) \ge d := M_k(t) - M_k(t - 1) + 1$; enforcing $d \ge k + 1$ (with $t \ge 2(k + 1) + 1$) and invoking the long odd cycle theorem of Voss and Zuluaga~\cite{VossZuluaga1977} (see Faudree, Gould, Jacobson, and Magnant~\cite[Theorem~2]{FaudreeGouldJacobsonMagnant2016}; if $\delta(G_t) \ge t/2$, then Dirac's theorem and Bondy~\cite{Bondy1971} yield a $C_{2k+1}$ directly because $G_t$ is nonbipartite) guarantees an odd cycle of length $\ge 2k + 1$. Let $C$ be a shortest such odd cycle, of length $\ell \in \{2k + 3, 2k + 5, \dots, t\}$ (so all odd lengths in $[2k + 1, \ell - 2]$ are forbidden), and set $u = t - \ell$. Let $h'$ count chords of $C$ and $X$ count edges between $C$ and $V(G_t) \setminus V(C)$. Then necessarily
+\begin{equation}\label{eq:sparse-row}
+(d - 2)\ell \le 2h' + X, \qquad M_k(t) + 1 - \ell - M_k(u) \le h' + X.
+\end{equation}
+
+\emph{4. Exact and threshold local bounds on $h'$ and $X$.} Every chord has a unique even arc of length $r \in \{2, 4, \dots, 2k - 2\}$ and is excluded whenever an existing even path of length in $[2k, \ell - 3]$ joins its endpoints; an exterior mask $A \subseteq \Z_\ell$ is excluded whenever a pair in $A$ has an existing odd path of length in $[2k - 1, \ell - 4]$.
+\begin{itemize}[leftmargin=1.8em]
+  \item For $5 \le k \le 7$, exact exhaustive chord searches (\texttt{odd/verify.py}) determine the exact chord maxima $h(\ell)$ and individual mask maxima $f(\ell)$: at $k = 5$, $h = 12, 12, 9, 8, \dots$ and $f = 6, 6, 5, 4, \dots$; at $k = 6$, $h = 17, 14, 12, 12, 10, \dots$ and $f = 7, 6, 6, 6, 5, 4, \dots$; at $k = 7$, $h = 22, 17, 15, 14, 13, 12, \dots$ and $f = 8, 7, 6, 6, 6, 6, 5, 4, \dots$.
+  \item For $8 \le k \le 13$, spacing gives $h \le 2s_0 + (k - 1 - s_0)\lfloor 2\ell/(m' + 3) \rfloor$ where $m' = (\ell - 2k - 1)/2$ and $s_0 = \min(k - 1, \lfloor (m' + 1)/2 \rfloor)$, sharpened on the shortest two cycle lengths by dihedral prefix + incompatible-group threshold searches certifying exact caps $H \in [32, 97]$ (for $k = 12, \ell = 27$, an additional conditional search over all $3{,}876$ canonical $7$-masks establishes $jh' + X \le 74j + 7u + 4$ for $j \in \{1, 2\}$).
+  \item Simultaneous mask incompatibilities close all rows surviving individual bounds: at $k = 5$, pair tests leave $8$ rows at $\ell = 13$ where every mask has size $\le 4$ and at least $14$ have size $4$, forcing a triple of equal $4$-masks ($A \in \{\{0,1,2,3\},\{0,1,3,11\},\{0,2,5,7\}\}$) whose chord-incidence cap $b \in \{2, 6, 6\}$ on a forbidden set $S$ contradicts $(d - 2)|S| \le b + 4u + 12 - \mathrm{req}$. At $k = 6$ and $k = 7$, pair/triple compatibility tests cap $X$ directly by $4u$, $f + 4(u - 1)$, or $10 + 4(u - 2)$ (resp.\ $5u$, $f + 4(u - 1)$, $14 + 4(u - 2)$). For $8 \le k \le 13$, depth-$\le 4$ canonical mask-branching with weighted incidence inequalities $aX \le aD_s + (u - s)W - b' R$ certifies linear caps $X \le pu + b$ on the shortest $2$--$3$ odd lengths.
+\end{itemize}
+
+Independent execution of \texttt{odd/verify.py} across $k = 5, \dots, 13$ verifies every split, bipartite rectangle, base bound, and cycle-length row~\eqref{eq:sparse-row}, yielding the strict pigeonhole contradictions below (where $U = \max(\text{Dense (Ref.)}, \text{Sparse})$ and $E = \lfloor (\binom{N}{2} - 1)/3 \rfloor$; for $6 \le k \le 13$, even the unrefined dense bound $390, 525, \dots, 1804$ already lies strictly below $E$, giving $3 \cdot 390 = 1170 < 1176$ at $k = 6$):
+\[
+\begin{array}{r|rrrrrrrr}
+k & 2k+1 & N & \text{Rows} & \text{Dense (Ref.)} & \text{Sparse } M_k(N) & E & 3U & \binom{N}{2} \\ \hline
+5 & 11 & 41 & 205 & 251 & 273 & 273 & 819 & 820 \\
+6 & 13 & 49 & 294 & 365 & 379 & 391 & 1137 & 1176 \\
+7 & 15 & 57 & 399 & 501 & 529 & 531 & 1587 & 1596 \\
+8 & 17 & 65 & 520 & 659 & 690 & 693 & 2070 & 2080 \\
+9 & 19 & 73 & 657 & 839 & 875 & 875 & 2625 & 2628 \\
+10 & 21 & 81 & 810 & 1041 & 1078 & 1079 & 3234 & 3240 \\
+11 & 23 & 89 & 979 & 1265 & 1286 & 1305 & 3858 & 3916 \\
+12 & 25 & 97 & 1164 & 1511 & 1549 & 1551 & 4647 & 4656 \\
+13 & 27 & 105 & 1365 & 1779 & 1810 & 1819 & 5430 & 5460
+\end{array}
+\]
+Since $3U < \binom{N}{2}$ for every $5 \le k \le 13$, no $C_{2k+1}$-free three-coloring of $K_N$ exists.
+\end{proof}
+
+\part{\texorpdfstring{Regularity-Free Odd Tail ($R_3(C_{2k+1}) = 8k + 1$ for Every $k \ge 14$)}{Regularity-Free Odd Tail (R3(C(2k+1)) = 8k + 1 for Every k ≥ 14)}}
+
+As shown in Theorem~\ref{thm:dense-a}, the single-graph bound $e(G) < \frac{1}{3}\binom{8k+1}{2}$ fails for every $k \ge 24$. In Part~IV we bypass this barrier completely without Szemer\'edi regularity by coupling all three color classes through the Eight-Label Lemma.
+
+\section{Seed-Free Induction, Adjustable Paths, and Padded Separators}\label{sec:odd-tail-core}
+
+Fix $k \ge 14$, write $L = 2k + 1$ and $N = 8k + 1$. Besides Erd\H{o}s--Gallai~\cite{ErdosGallai1959} and F\"uredi--Gunderson~\cite{FurediGunderson2015} ($f_k(n)$ as in Section~\ref{sec:dense-a}, satisfying $f_k(n) \le k(n - 1)$ for $1 \le n < 4k$), Part~IV relies on a single prescribed-endpoint path theorem due to Enomoto~\cite{Enomoto1984} in the exact form of F\"uredi, Kostochka, and Verstra\"ete~\cite[Theorem~2.7, p.~202]{FurediKostochkaVerstraete2016}:
+
+\begin{theorem}[Enomoto~\cite{Enomoto1984}; F\"uredi--Kostochka--Verstra\"ete~{\cite[Theorem~2.7]{FurediKostochkaVerstraete2016}}]\label{thm:enomoto}
+If $X$ is a $3$-connected graph of order $q$, $5 \le \sigma \le q$ is an integer, and $d_X(u) + d_X(v) \ge \sigma$ for every pair of distinct nonadjacent vertices $u, v \in V(X)$, then every pair of distinct vertices \textup{(}adjacent or nonadjacent\textup{)} is joined in $X$ by a simple path of length at least $\sigma - 2$.
+\end{theorem}
+
+Call an induced bipartite subgraph of $G$ with specified parts $(A, B)$ a \emph{tail seed} if $|A \cup B| \ge 4k$ and every distinct pair in $A \cup B$ is joined within $A \cup B$ by simple paths of all applicable parity lengths in $[2k - 6, 2k - 1]$ (even same-side, odd across sides). When $\alpha(G) \le 3k$, each part has order in $[k, 3k]$. Note that being $C_L$-free, $\alpha(G) \le 3k$, and tail-seed-free are all hereditary on induced subgraphs. Let $M(n)$ denote an inductive upper bound on $e(G)$ for graphs of order $n \le N$ satisfying these three hypotheses (initialized by $M(n) = f_k(n)$ for $0 \le n < 4k$ in the finite recurrence). Disconnected graphs ($n \ge 4k$) satisfy $e(G) \le \max_{1 \le a \le \lfloor n/2 \rfloor}(M(a) + M(n - a))$. For connected $G$ and any trial degree $d$, either $e(G) \le V := M(n - 1) + d - 1$ or $\delta(G) \ge d$ (and some vertex has degree at least $d_* = \max\{d, \lceil 2(M(n - 1) + d)/n \rceil\}$).
+
+\begin{lemma}[Compact Adjustable Paths]\label{lem:adj-path}
+Let $G$ be a connected $C_L$-free, tail-seed-free graph of order $n \ge 4k$ with $\alpha(G) \le 3k$ and $\delta(G) \ge d$. Classify $G$ into one of three constructions:
+\begin{enumerate}[label=\textbf{\Roman*.},leftmargin=*,align=left]
+  \item $G$ has a shortest odd cycle $C$ of length $2t + 1$ \textup{(}$t \ge 1$\textup{)}. Take pivot $v \in V(C)$, $x \in V(C)$ at distance $t$ from $v$ \textup{(}arc lengths $t, t+1$\textup{)}, $j = 0$, $L_{\mathrm{sp}} = N_G(v) \setminus V(C)$ \textup{(}choosing a maximum-degree pivot if every vertex lies on a triangle\textup{)}. For $t \ge 2$, $G$ is triangle-free, every exterior vertex has $\le 2$ neighbors on $C$, so
+  \begin{equation}\label{eq:odd-girth-deg}
+  (2t + 1)\delta(G) \le 2n.
+  \end{equation}
+  \item Some but not all vertices lie on triangles. Pick an edge $uv$ with $u$ on a triangle and $v$ on none, and $x \ne u$ on that triangle \textup{(}$x,v$-routes of lengths $2, 3$\textup{)}; set $t = j = 1$ and $L_{\mathrm{sp}} = N_G(v) \setminus \{u\}$ \textup{(}independent\textup{)}.
+  \item $G$ is bipartite \textup{(}hence $n \le 6k$\textup{)}. Since $G$ has no tail seed, fix distinct $v, x$ missing an applicable parity length $y \in [2k - 6, 2k - 1]$; set $t = j = 0$ and $L_{\mathrm{sp}} = N_G(v) \setminus \{x\}$ \textup{(}independent\textup{)}.
+\end{enumerate}
+For an integer $H \ge 4$ \textup{(}even in~III\textup{)}, let $(c, \lambda, c', \eta)$ equal $(3, d_v - 2, 3, H - 1)$ \textup{(}I, $t = 1$\textup{)}, $(2t + 1, d - 2, 2, 0)$ \textup{(}I, $t \ge 2$\textup{)}, $(4, d - 1, 4, 0)$ \textup{(}II\textup{)}, or $(2, d - 1, 2, 0)$ \textup{(}III\textup{)}. If
+\begin{equation}\label{eq:adj-test}
+\lambda\big(2(d - c') - \eta\big) > (H + 1)(n - c),
+\end{equation}
+then outside the initial $c$ vertices there exists a simple chain $z_0, \dots, z_h = b$ with $h \in \{H, H + 1\}$ \textup{(}$h = H$ in~III\textup{)}, endpoints in $L_{\mathrm{sp}}$, and gaps between consecutive $L_{\mathrm{sp}}$-vertices at most $2$, yielding simple paths covering all integer lengths in $[t + j + 1, t + j + 2 + h]$ \textup{(}$x$ to $b$, $t > 0$\textup{)} or $\{1, 3, \dots, H + 1\}$ \textup{(}$v$ to $b$, $t = 0$\textup{)}.
+\end{lemma}
+
+\begin{proof}
+Retain edges outside the $c$ initial vertices touching $L_{\mathrm{sp}}$. In~I ($t = 1$), either $G[L_{\mathrm{sp}}]$ already contains an $H$-edge path (giving $h = H$), or Erd\H{o}s--Gallai bounds $e(G[L_{\mathrm{sp}}]) \le (H - 1)|L_{\mathrm{sp}}|/2$; in all other cases $L_{\mathrm{sp}}$ is independent. Hence~\eqref{eq:adj-test} ensures more than $(H + 1)(n - c)/2$ retained edges, so Erd\H{o}s--Gallai yields a path of length $\ge H + 2$. Trimming endpoints to $L_{\mathrm{sp}}$ (losing $\le 1$ edge per end) and truncating at the first $L_{\mathrm{sp}}$-vertex at distance $\ge H$ produces $z_0, \dots, z_h = b$ ($h \in \{H, H + 1\}$) with spoke gaps $\le 2$. Combining either initial $x,v$-route (lengths $l, l + 1$ with $l = t + j$) with a spoke $v z_i$ and suffix $z_i \cdots b$ covers $[l + 1, l + 2 + h]_\Z$ (and $\{1, 3, \dots, H + 1\}$ from $v$ to $b$ in~III).
+\end{proof}
+
+Delete the internal reserved set $D = D_{\mathrm{init}} \cup \{z_0, \dots, z_{h-1}\}$ of size $s = 2t + j + h$ ($t > 0$) or $H + 1$ ($t = 0$), bounded uniformly by $S = 2t + j + H + 1$, and put $u_{\mathrm{sep}} = S + 2$ and $X = G - D$ ($q = n - s$, retaining both $x$ and $b$). Set $R = 2k + 1 - t - j - 2 - h$ ($t > 0$) or $R = y - H - 1$ ($t = 0$). Whenever $n \ge u_{\mathrm{sep}} + 2$, $R \ge 1$, $q \ge \max(5, R + 2)$, and
+\[
+d \ge k + \left\lceil \frac{H + 3t + j + 2}{2} \right\rceil,
+\]
+one checks $2(d - s) - 2 \ge R$ for each actual $s$. Thus:
+\begin{enumerate}[label=\textup{(\alph*)},leftmargin=2em]
+  \item \emph{If $X$ is $3$-connected:} Setting $\sigma = \min(q, 2\delta(X))$ (with $\delta(X) \ge \max(3, d - s)$, so $5 \le \sigma \le q$), Theorem~\ref{thm:enomoto} supplies an $x, b$-path in $X$ of length $\ge R$. Choose a shortest qualifying $x, b$-path $P = (p_0, \dots, p_p)$ in $X$, and put $z = p + 1$, $g = p - R \ge h + 2$ (as $p \ge L - t - j$ for $t > 0$, and $p \in \{y + 1, y + 3, \dots\}$ in~III). Writing $Q(v, \Lambda, c_0) = c_0 \lfloor v / \Lambda \rfloor + \min(c_0, v \bmod \Lambda)$:
+  \begin{itemize}[leftmargin=1.6em]
+    \item \emph{Chords of $P$:} Chords of distance $2, \dots, g + 1$ are forbidden; at distance $\ell \ge g + 2$, two chord starts separated by $r \in [2, \lfloor (g + 2)/2 \rfloor]$ cross and reverse the middle segment, saving $2r - 2 \in [1, g]$. Putting $w = \lfloor (g + 2)/2 \rfloor + 1$,
+    \begin{equation}\label{eq:tail-chords}
+    e(G[V(P)]) \le E := p + \sum_{i=1}^{\max(0, p - g - 1)} Q(i, w, 2).
+    \end{equation}
+    \item \emph{Unreserved exterior $X - P$:} Two neighbors on $P$ at distance $r \in [3, g + 2]$ shorten $P$ via a $2$-edge detour, giving at most $\beta \in \{2, 3\}$ neighbors per block of $g + 3$ ($\beta = 3$ for $t = 1$, $\beta = 2$ when triangle-free), hence at most $(n - s - z) Q(z, g + 3, \beta)$ edges.
+    \item \emph{Reserved neighbors $e(P, D)$:} Bounded by $W \le sz$ (and $z(\lfloor h/2 \rfloor + 3)$ for $t \ge 2$, $z(H/2 + 1)$ in~III), and for $t > 0$ additionally by restricting spokes to indices $> f$ (avoiding $z_f$, covering $[t + j + 1, t + j + h - f]$), which forbids neighbor distances $[D_0, D_0 + h - f - 1]$ on $P$ where $D_0 = p + 3 + t + j - L \ge 3$, yielding
+    \begin{equation}\label{eq:tail-res}
+    W \le (2t + j)z + \sum_{f=0}^{h-1} Q(z, D_0 + h - f, D_0).
+    \end{equation}
+  \end{itemize}
+  Combining with $e(G - V(P)) \le M(n - z)$ yields
+  \begin{equation}\label{eq:tail-path-total}
+  e(G) \le M(n - z) + E + W + (n - s - z) Q(z, g + 3, \beta).
+  \end{equation}
+  \item \emph{If $X$ fails to be $3$-connected:} A cutset of size $\le 2$ together with $D$ splits $V(G)$ into nonempty sides $A, B$ with a padded separator $T$ of exact size $u_{\mathrm{sep}}$ ($a = |A| \le |B|$ satisfies $\max(1, d + 1 - u_{\mathrm{sep}}) \le a \le \lfloor (n - u_{\mathrm{sep}})/2 \rfloor$). Since $D \subseteq T$ retains at least $J := S - 3 + \lfloor H/2 \rfloor$ internal edges (chain + spokes + initial edges), bounding $G[A \cup T]$ and $G[B \cup T]$ gives
+  \begin{equation}\label{eq:tail-sep}
+  e(G) \le M(n - a) + \min\left\{ M(a + u_{\mathrm{sep}}) - J,\; \binom{a}{2} + a u_{\mathrm{sep}} \right\}.
+  \end{equation}
+\end{enumerate}
+
+\section{\texorpdfstring{Eight-Label Coupling, Symbolic Tail ($k \ge 100$), and Finite Recurrence ($14 \le k \le 99$)}{Eight-Label Coupling, Symbolic Tail (k ≥ 100), and Finite Recurrence (14 ≤ k ≤ 99)}}\label{sec:odd-tail-close}
+
+\begin{lemma}[Two-Round Full-Order Enlargement and Eight-Label Coupling]\label{lem:eight-label}
+Suppose $G$ on $N = 8k + 1$ vertices is $C_{2k+1}$-free with $\alpha(G) \le 3k$ and contains a tail seed $(A_0, B_0)$. Simultaneously adjoining to each side all exterior vertices with $\ge 2$ opposite neighbors twice in succession produces an induced bipartite core $S_2 = A_2 \sqcup B_2$ of order $s = |S_2| \in [4k, 6k - 2]$ with
+\begin{equation}\label{eq:tail-Fk}
+e(G) \le F_k(s) := \lfloor s^2 / 4 \rfloor + (N - s) + f_k(N - s) + (5k + 1 - s)_+ (s - 4k).
+\end{equation}
+Moreover, in any $C_{2k+1}$-free three-coloring $(R, B, G)$ of $K_N$, selecting $S_c = S_2$ if color $c$ has a tail seed and $S_c = \varnothing$ \textup{(}$s_c = 0$, $F_k(0) = M(N)$\textup{)} otherwise gives
+\begin{equation}\label{eq:eight-label}
+|S_R \cap S_B \cap S_G| \le 8, \qquad s_R + s_B + s_G \le 2N + 8,
+\end{equation}
+and therefore
+\begin{equation}\label{eq:tail-Qk}
+4kN = \binom{N}{2} \le Q_k := \max_{\substack{a, b, c \in \{0\} \cup [4k, 6k - 2]_\Z \\ a + b + c \le 2N + 8}} \big(F_k(a) + F_k(b) + F_k(c)\big).
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+Starting from applicable lengths in $[2k - 6, 2k - 1]$, two simultaneous enlargement rounds (just as in Lemma~\ref{lem:three-exp}) preserve independent sides and retain lengths $2k - 2$ (same-side) and $2k - 1$ (opposite-side), permitting a third independence step on $Z = V(G) \setminus S_2$ ($r = N - s$). Partitioning any independent subset of $Z$ by a missed side gives $\alpha(G[Z]) \le 6k - s = r - 2k - 1$, excluding $s = 6k$ and $s = 6k - 1$ ($K_{2k+2} \supset C_L$), so $4k \le s \le 6k - 2$. Writing $v = |S_2 \setminus S_1| \le s - 4k$, each second-round vertex misses $\ge k - 1$ vertices of the opposite original side (inside $S_2$, $\le \lfloor s^2/4 \rfloor - (k - 1)v$ edges), while at most $6k - s$ vertices of $Z$ have $\ge 2$ neighbors in $S_2$ (cross-cut $\le r + (6k - s)v$). Maximizing the linear term $(5k + 1 - s)v$ and adding $f_k(r)$ yields~\eqref{eq:tail-Fk}.
+
+For~\eqref{eq:eight-label}, every vertex in $S_R \cap S_B \cap S_G$ receives one of $2^3 = 8$ binary side-label triples $(\sigma_R, \sigma_B, \sigma_G) \in \{0, 1\}^3$. Two distinct vertices with the same triple cannot be adjacent in any of the three colors since each side is independent in its color. Thus $|S_R \cap S_B \cap S_G| \le 8$; every other vertex lies in at most two of $S_R, S_B, S_G$, giving $s_R + s_B + s_G \le 2N + 8$ and~\eqref{eq:tail-Qk}.
+\end{proof}
+
+\begin{theorem}[Regularity-Free Odd Tail for $k \ge 14$]\label{thm:odd-tail}
+For every integer $k \ge 14$, $R_3(C_{2k+1}) = 8k + 1$.
+\end{theorem}
+
+\begin{proof}
+\emph{Symbolic proof for all $k \ge 100$.} Define the real-valued seed-free induction ceiling
+\[
+U(0) = 0, \qquad U(n) = k(n - 1) + \frac{3}{10} k \left(n - \frac{39}{25}k\right)_+ \quad (n \ge 1).
+\]
+By $f_k(n) \le k(n - 1)$ ($n < 4k$), any minimal violation has $4k \le n \le N$; superadditivity $U(i) + U(j) \le U(i + j) - k$ excludes disconnection, and vertex deletion gives $\delta(G) > U(n) - U(n - 1) = 13k/10$, so $d = \lfloor 13k/10 \rfloor + 1$. By~\eqref{eq:odd-girth-deg}, $2t + 1 \le 11$ ($t \le 5$). Taking Construction~I (nonbipartite) or~III (bipartite) with $H = 30$ gives $S \le 41$, $u_{\mathrm{sep}} \le 43$, and for $x = k - 100 \ge 0$:
+\begin{itemize}[leftmargin=1.8em]
+  \item Test~\eqref{eq:adj-test}: $(13k/10 - 2)(13k/5 - 35) - 31(8k + 1) = 3969 + \frac{3773}{10}x + \frac{169}{50}x^2 > 0$.
+  \item Enomoto threshold: $R \in [2k - 37, 2k - 32]$ and $2(13k/10 - 41) - 2 - (2k - 32) = 3k/5 - 52 \ge 8 > 0$.
+  \item Separator~\eqref{eq:tail-sep}: Writing $b = a + u_{\mathrm{sep}}$, since $U(n) - U(n - a) = 13ka/10$, we split into three exhaustive ranges: (1) $a < 10u_{\mathrm{sep}}/3$: $\binom{a}{2} + a u_{\mathrm{sep}} < (8u_{\mathrm{sep}}/3)a \le (344/3)a < (13k/10)a$; (2) $a \ge 10u_{\mathrm{sep}}/3$ and $b < 4k$: $f_k(b) \le k(a + u_{\mathrm{sep}}) \le 13ka/10$; (3) $b \ge 4k$: $b \le (n + u_{\mathrm{sep}})/2 \le 4k + 22 \le 17k/4$, $a = b - u_{\mathrm{sep}} \ge 7k/2 \ge 7u_{\mathrm{sep}}$, so $b \le 8a/7$ and $f_k(b) \le b^2/4 \le (17/16)kb \le (17/14)ka < (13/10)ka$.
+  \item Shortest-path charge~\eqref{eq:tail-path-total}: Here $z \ge 2k - 4$, $g \ge 32$, $w \ge 18$, $E \le z + z^2/18$, $Q(z, g + 3, \beta) \le 3z/35 + 3$, $W \le 41z$. Dividing the extra charge by $z$ gives at most $42 + z/18 + (n - z)(3/35 + 3/z)$, maximized at $n = 8k + 1, z = 2k - 4$ by $A(k) < 59k/50$ ($A(100) = 201107/1764 < 115$, slope $\le 197/315 < 59/50$). Meanwhile $(U(n) - U(n - z))/z \ge k + \frac{3}{10}k(1 - 39/100) = 1183k/1000 > 59k/50$, absorbing~\eqref{eq:tail-path-total}.
+\end{itemize}
+Thus $M(N) \le U(N) = \frac{2483}{250}k^2 + \frac{3}{10}k < 10k^2$. For $5k + 1 \le s \le 6k - 2$, $F_k(s) \le J(s) := s^2/4 + k(8k - s) + 8k + 1 - s \le J(6k - 2) = 11k^2 - 2k + 4 < 11k^2$. For $4k \le s \le 5k + 1$ ($x = s - 4k$), $F_k(s) \le 8k^2 + 2kx - \frac{3}{4}x^2 + 6k + 1 \le \frac{28}{3}k^2 + 6k + 1 < 10k^2$. If all three colors are seeded,~\eqref{eq:eight-label} forces $\min_c s_c \le (16k + 10)/3$, where $J((16k + 10)/3) = (88k^2 + 74k + 4)/9 < 10k^2$. In all cases, one color costs $< 10k^2$ and the other two $< 11k^2$, yielding $Q_k < 32k^2 < 4kN$, contradiction.
+
+\emph{Finite recurrence for $14 \le k \le 99$.} Evaluating the exact integer recurrence of~\eqref{eq:odd-girth-deg}--\eqref{eq:tail-sep} and~\eqref{eq:tail-Qk} (with $4 \le H \le \min(24, 2k - 8)$ for $k < 40$ and $H \in \{12, 16, 20\}$ for $k \ge 40$, splitting triangles into all-on-triangles and mixed subclasses for $k < 40$, and $2 \le t \le 6$ plus $M(n - 1) + \lfloor 2n/15 \rfloor$ for $t \ge 7$) via both \texttt{verify\_odd\_tail\_k14.py} ($18$ seconds) and the unpruned verifier \texttt{literal\_check.py} ($85$ seconds, $2{,}155{,}573$ unpruned path rows across $19{,}608$ induction orders) yields $Q_k < 4kN$ for every $14 \le k \le 99$ (minimum margin $\Delta_{14} = 6{,}328 - 6{,}291 = 37$, rising monotonically from $k = 40$ to $\Delta_{99} = 15{,}793$). The complete $86$-row table is printed in Appendix~\ref{app:odd-table}.
+\end{proof}
+
+\begin{remark}[Independent Backup Proof for $k \ge 82$]
+Avoiding Theorem~\ref{thm:enomoto} completely, we also proved $R_3(C_{2k+1}) = 8k + 1$ for every $k \ge 82$ purely analytically using only Theorem~\ref{thm:bridge-intro}, Brandt~\cite{Brandt1997}, Kopylov~\cite{Kopylov1977}, F\"uredi--Gunderson~\cite{FurediGunderson2015}, and the Eight-Label Lemma (exact margins $2k^2 - 131k - 39$, $k^2 - 81k - 36$, $k^2 - 43k + 12 - 50/k$, and $2k^2 - 13k + 34$ for $0, 1, 2, 3$ core colors, all positive from $k = 82$).
+\end{remark}
+
+\section{Proof of the Main Theorem}\label{sec:synthesis}
+
+\begin{proof}[Proof of Theorem~\ref{thm:main}]
+Let $n \ge 4$. If $n = 2k$ is even ($k \ge 2$), Part~I (Propositions~\ref{prop:c4}, \ref{prop:even-215}, \ref{prop:even-mid}, and Section~\ref{sec:even-small}) proves $\ex(8k - 3, C_{2k}) < \frac{1}{3}\binom{8k-3}{2}$, giving $R_3(C_{2k}) \le 8k - 3 = 4n - 3$. If $n = 2k + 1$ is odd ($k \ge 2$), the standard $4K_{2k}$ coloring gives $R_3(C_{2k+1}) \ge 8k + 1 = 4n - 3$. For the upper bound: $k = 2, 3$ are classical~\cite{YangRowlinson1992,FaudreeScheltenSchiermeyer2003}; $k = 4$ is Section~\ref{sec:odd-small}~\cite{RussellC9}; $5 \le k \le 13$ is Theorem~\ref{thm:sparse-b}; and all $k \ge 14$ follow from Theorem~\ref{thm:odd-tail} (using Theorems~\ref{thm:stability-intro} and~\ref{thm:bridge-intro}). Thus $R_3(C_n) \le 4n - 3$ for every integer $n \ge 4$, with equality for every odd $n \ge 5$.
+\end{proof}
+
+\section{\texorpdfstring{Reproducible Computation and Machine-Checked Verification in Lean~4}{Reproducible Computation and Machine-Checked Verification in Lean 4}}\label{sec:verification}
+
+The independent Python~3 and C++20 checks are in \texttt{checks}.
+The programs in \texttt{even} cover the finite even cases, and those
+in \texttt{odd} cover the middle odd cases. In \texttt{tail},
+\texttt{verify\_odd\_tail\_k14.py} evaluates the recurrence and
+\texttt{literal\_check.py} checks it without pruning.
+The formal proof is independent of these computations.
+
+All ten suites in Table~\ref{tab:lean-status} passed independent clean-room
+verification with unmodified stock Lean~4.33.1, starting with zero project
+\texttt{.olean} files. Seven entry modules import 779 distinct suite modules.
+The coprime stability corollary was checked separately.
+
+With two parallel jobs, the final rebuild of \texttt{OddMid10To13} compiled
+all 387 reachable modules ($195{,}109$ lines) in $9{,}394.52$~s
+(2~h 36~min 35~s). The source scan found no forbidden tokens.
+All 225 declarations reported exactly \texttt{propext},
+\texttt{Classical.choice} and \texttt{Quot.sound}.
+
+The unified check of \texttt{Erdos556Main} and \texttt{AuditErdos556}
+took 2~min 48~s. All $30$ axiom reports listed the same three axioms,
+and all $12$ independent signature checks passed. Both runs finished
+without errors or warnings. The audit checks the existence of an injective
+cycle directly for symmetric colorings, independently of the Ramsey infimum.
+
+\begin{table}[!ht]
+\centering
+\caption{Clean-room verification of all ten suites in stock Lean~4.33.1.
+The unified proof and audit yielded $30/30$ standard axiom reports.}
+\label{tab:lean-status}
+\small
+\begin{tabular}{@{}rlll@{}}
+\toprule
+ & Result or range & Module & Verification \\
+\midrule
+1 & Even cycles, $k\ge 2$ & \texttt{R3EvenAllMain} & Passed \\
+2 & Two-color stability, $k\ge 3$ & \texttt{UniversalStability3k1} & Passed \\
+3 & Coprime stability & \texttt{CoprimeStability} & Passed \\
+4 & Uniform bridge, $k\ge 4$ & \texttt{UniformBridgeMain} & Passed \\
+5 & Odd cycles, $k=2,3$ & \texttt{R3OddSmallMain} & Passed \\
+6 & $R_3(C_9)=33$ & \texttt{R3C9Main} & Passed \\
+7 & $R_3(C_{11})=41$ & \texttt{R3C11Main} & Passed \\
+8 & Odd cycles, $6\le k\le9$ & \texttt{OddMid6To9Main} & Passed \\
+9 & Odd tail, $k\ge14$ & \texttt{R3OddTailMain} & Passed \\
+10 & Odd cycles, $10\le k\le13$ & \texttt{OddMid10To13Main} & $225/225$ \\
+\midrule
+ & All lengths $n\ge4$ & \texttt{Erdos556Main} & $4/4$ \\
+ & Independent checks & \texttt{AuditErdos556} & $26/26$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+{\footnotesize\noindent
+\begin{tabular}{@{}ll@{}}
+Rebuild JSON (SHA-256) & \texttt{38a05323dda50f118bf1fa95a2a04642f2d6cb44cb2061312716b3de1affde11}\\
+Unified record (SHA-256) & \texttt{16007a76334dcf50c243bfe7c58198fd581b6e00e996fa211e2ea40ff3027ae4}
+\end{tabular}\par}
+
+\clearpage
+\appendix
+
+\section{\texorpdfstring{Complete Verified Odd-Tail Table for $14 \le k \le 99$}{Complete Verified Odd-Tail Table for 14 ≤ k ≤ 99}}\label{app:odd-table}
+
+Table~\ref{tab:odd-86} lists all $86$ finite orders $14 \le k \le 99$ verified by \texttt{verify\_odd\_tail\_k14.py} and \texttt{literal\_check.py} in Theorem~\ref{thm:odd-tail}, reporting $N = 8k + 1$, the seed-free induction ceiling $M(N)$, the constrained three-color maximum $Q_k$, total edges $\binom{N}{2} = 4kN$, and the strict margin $\Delta_k = 4kN - Q_k > 0$.
+
+\begin{table}[!ht]
+\centering
+\caption{Complete $86$-row finite verification table ($14 \le k \le 99$) for Theorem~\ref{thm:odd-tail}.}
+\label{tab:odd-86}
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\renewcommand{\arraystretch}{0.85}
+\begin{tabular}{@{}rrrrrr@{\hspace{1.4em}}rrrrrr@{}}
+\toprule
+$k$ & $N$ & $M(N)$ & $Q_k$ & $\binom{N}{2}$ & $\Delta_k$ & $k$ & $N$ & $M(N)$ & $Q_k$ & $\binom{N}{2}$ & $\Delta_k$ \\
+\midrule
+14 & 113 & 2097 & 6291 & 6328 & 37 & 57 & 457 & 28914 & 99842 & 104196 & 4354 \\
+15 & 121 & 2366 & 7186 & 7260 & 74 & 58 & 465 & 29889 & 103337 & 107880 & 4543 \\
+16 & 129 & 2680 & 8172 & 8256 & 84 & 59 & 473 & 30876 & 106888 & 111628 & 4740 \\
+17 & 137 & 3002 & 9210 & 9316 & 106 & 60 & 481 & 31879 & 110499 & 115440 & 4941 \\
+18 & 145 & 3331 & 10299 & 10440 & 141 & 61 & 489 & 32900 & 114172 & 119316 & 5144 \\
+19 & 153 & 3667 & 11439 & 11628 & 189 & 62 & 497 & 33935 & 117903 & 123256 & 5353 \\
+20 & 161 & 4020 & 12640 & 12880 & 240 & 63 & 505 & 34988 & 121696 & 127260 & 5564 \\
+21 & 169 & 4384 & 13896 & 14196 & 300 & 64 & 513 & 36056 & 125548 & 131328 & 5780 \\
+22 & 177 & 4751 & 15199 & 15576 & 377 & 65 & 521 & 37143 & 129463 & 135460 & 5997 \\
+23 & 185 & 5125 & 16553 & 17020 & 467 & 66 & 529 & 38244 & 133436 & 139656 & 6220 \\
+24 & 193 & 5538 & 17990 & 18528 & 538 & 67 & 537 & 39364 & 137472 & 143916 & 6444 \\
+25 & 201 & 5958 & 19478 & 20100 & 622 & 68 & 545 & 40496 & 141564 & 148240 & 6676 \\
+26 & 209 & 6419 & 21051 & 21736 & 685 & 69 & 553 & 41648 & 145720 & 152628 & 6908 \\
+27 & 217 & 6890 & 22678 & 23436 & 758 & 70 & 561 & 42810 & 149930 & 157080 & 7150 \\
+28 & 225 & 7386 & 24374 & 25200 & 826 & 71 & 569 & 43990 & 154202 & 161596 & 7394 \\
+29 & 233 & 7883 & 26115 & 27028 & 913 & 72 & 577 & 45184 & 158532 & 166176 & 7644 \\
+30 & 241 & 8416 & 27936 & 28920 & 984 & 73 & 585 & 46398 & 162926 & 170820 & 7894 \\
+31 & 249 & 8930 & 29782 & 30876 & 1094 & 74 & 593 & 47625 & 167377 & 175528 & 8151 \\
+32 & 257 & 9469 & 31697 & 32896 & 1199 & 75 & 601 & 48871 & 171891 & 180300 & 8409 \\
+33 & 265 & 10011 & 33659 & 34980 & 1321 & 76 & 609 & 50133 & 176465 & 185136 & 8671 \\
+34 & 273 & 10559 & 35671 & 37128 & 1457 & 77 & 617 & 51412 & 181100 & 190036 & 8936 \\
+35 & 281 & 11181 & 37801 & 39340 & 1539 & 78 & 625 & 52705 & 185793 & 195000 & 9207 \\
+36 & 289 & 11802 & 39974 & 41616 & 1642 & 79 & 633 & 54017 & 190549 & 200028 & 9479 \\
+37 & 297 & 12417 & 42185 & 43956 & 1771 & 80 & 641 & 55343 & 195363 & 205120 & 9757 \\
+38 & 305 & 13075 & 44483 & 46360 & 1877 & 81 & 649 & 56685 & 200237 & 210276 & 10039 \\
+39 & 313 & 13712 & 46804 & 48828 & 2024 & 82 & 657 & 58043 & 205171 & 215496 & 10325 \\
+40 & 321 & 14861 & 49681 & 51360 & 1679 & 83 & 665 & 59415 & 210163 & 220780 & 10617 \\
+41 & 329 & 15552 & 52144 & 53956 & 1812 & 84 & 673 & 60806 & 215218 & 226128 & 10910 \\
+42 & 337 & 16273 & 54681 & 56616 & 1935 & 85 & 681 & 62212 & 220332 & 231540 & 11208 \\
+43 & 345 & 17015 & 57283 & 59340 & 2057 & 86 & 689 & 63633 & 225505 & 237016 & 11511 \\
+44 & 353 & 17762 & 59934 & 62128 & 2194 & 87 & 697 & 65071 & 230739 & 242556 & 11817 \\
+45 & 361 & 18521 & 62641 & 64980 & 2339 & 88 & 705 & 66523 & 236031 & 248160 & 12129 \\
+46 & 369 & 19301 & 65413 & 67896 & 2483 & 89 & 713 & 67995 & 241387 & 253828 & 12441 \\
+47 & 377 & 20090 & 68238 & 70876 & 2638 & 90 & 721 & 69482 & 246802 & 259560 & 12758 \\
+48 & 385 & 20895 & 71123 & 73920 & 2797 & 91 & 729 & 70985 & 252277 & 265356 & 13079 \\
+49 & 393 & 21717 & 74069 & 77028 & 2959 & 92 & 737 & 72504 & 257812 & 271216 & 13404 \\
+50 & 401 & 22555 & 77075 & 80200 & 3125 & 93 & 745 & 74039 & 263407 & 277140 & 13733 \\
+51 & 409 & 23411 & 80143 & 83436 & 3293 & 94 & 753 & 75590 & 269062 & 283128 & 14066 \\
+52 & 417 & 24283 & 83271 & 86736 & 3465 & 95 & 761 & 77159 & 274779 & 289180 & 14401 \\
+53 & 425 & 25174 & 86462 & 90100 & 3638 & 96 & 769 & 78741 & 280553 & 295296 & 14743 \\
+54 & 433 & 26086 & 89718 & 93528 & 3810 & 97 & 777 & 80340 & 286388 & 301476 & 15088 \\
+55 & 441 & 27013 & 93033 & 97020 & 3987 & 98 & 785 & 81953 & 292281 & 307720 & 15439 \\
+56 & 449 & 27956 & 96408 & 100576 & 4168 & 99 & 793 & 83583 & 298235 & 314028 & 15793 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section*{Acknowledgments and Use of Automated Tools}
+The author directed the problem formulation, proof strategy, literature checks, and verification pipeline, and takes full responsibility for the mathematical content of this paper. Large language models and automated reasoning workflows (including OpenAI Codex/GPT, Anthropic Claude, and Google Gemini systems) were used to assist with proof search, case analysis, drafting, adversarial review, and Lean~4 formalization. No step of the main theorem relies on trusting any AI-generated text: the complete proof is independently machine-checked by the unmodified Lean~4.33.1 kernel using only the standard axioms (\texttt{propext}, \texttt{Classical.choice}, and \texttt{Quot.sound}), and all companion scripts and source files are publicly archived for reproducible verification.
+
+\begin{thebibliography}{99}
+
+\bibitem{BenevidesSkokan2009}
+F.~S. Benevides and J.~Skokan,
+\emph{The 3-colored Ramsey number of even cycles},
+J. Combin. Theory Ser.~B \textbf{99} (2009), 690--708.
+
+\bibitem{Bondy1971}
+J.~A. Bondy,
+\emph{Pancyclic graphs~I},
+J. Combin. Theory Ser.~B \textbf{11} (1971), 80--84.
+
+\bibitem{BondyChvatal1976}
+J.~A. Bondy and V.~Chv\'atal,
+\emph{A method in graph theory},
+Discrete Math. \textbf{15} (1976), 111--135.
+
+\bibitem{BondyErdos1973}
+J.~A. Bondy and P.~Erd\H{o}s,
+\emph{Ramsey numbers for cycles in graphs},
+J. Combin. Theory Ser.~B \textbf{14} (1973), 46--54.
+
+\bibitem{Brandt1997}
+S.~Brandt,
+\emph{A sufficient condition for all short cycles},
+Discrete Appl. Math. \textbf{79} (1997), 63--66.
+
+\bibitem{BrandtFaudreeGoddard1998}
+S.~Brandt, R.~J. Faudree, and W.~Goddard,
+\emph{Weakly pancyclic graphs},
+J. Graph Theory \textbf{27} (1998), 141--176.
+
+\bibitem{Enomoto1984}
+H.~Enomoto,
+\emph{Long paths and large cycles in finite graphs},
+J. Graph Theory \textbf{8} (1984), 287--301.
+
+\bibitem{Erdos1981a}
+P.~Erd\H{o}s,
+\emph{On the combinatorial problems which I would most like to see solved},
+Combinatorica \textbf{1} (1981), 25--42.
+
+\bibitem{Erdos1981b}
+P.~Erd\H{o}s,
+\emph{Some new problems and results in graph theory and other branches of combinatorial mathematics},
+in \emph{Combinatorics and Graph Theory} (Calcutta, 1980), Lecture Notes in Math. \textbf{885}, Springer, Berlin (1981), 9--17.
+
+\bibitem{ErdosGallai1959}
+P.~Erd\H{o}s and T.~Gallai,
+\emph{On maximal paths and circuits of graphs},
+Acta Math. Acad. Sci. Hungar. \textbf{10} (1959), 337--356.
+
+\bibitem{FaudreeGouldJacobsonMagnant2016}
+R.~J. Faudree, R.~J. Gould, M.~S. Jacobson, and C.~Magnant,
+\emph{Minimum degree and even cycle lengths},
+Bull. Inst. Combin. Appl. \textbf{77} (2016), 59--70.
+
+\bibitem{FaudreeLesniakSchiermeyer2009}
+R.~J. Faudree, L.~Lesniak, and I.~Schiermeyer,
+\emph{On the circumference of a graph and its complement},
+Discrete Math. \textbf{309} (2009), no.~19, 5891--5893.
+
+\bibitem{FaudreeSchelp1974}
+R.~J. Faudree and R.~H. Schelp,
+\emph{All Ramsey numbers for cycles in graphs},
+Discrete Math. \textbf{8} (1974), 313--329.
+
+\bibitem{FaudreeScheltenSchiermeyer2003}
+R.~J. Faudree, A.~Schelten, and I.~Schiermeyer,
+\emph{The Ramsey number $r(C_7, C_7, C_7)$},
+Discuss. Math. Graph Theory \textbf{23} (2003), 141--158.
+
+\bibitem{FriezeMcDiarmidReed1992}
+A.~Frieze, C.~McDiarmid, and B.~Reed,
+\emph{On a conjecture of Bondy and Fan},
+Ars Combin. \textbf{33} (1992), 329--336.
+
+\bibitem{FurediGunderson2015}
+Z.~F\"uredi and D.~S. Gunderson,
+\emph{Extremal numbers for odd cycles},
+Combin. Probab. Comput. \textbf{24} (2015), 641--645.
+
+\bibitem{FurediKostochkaVerstraete2016}
+Z.~F\"uredi, A.~Kostochka, and J.~Verstra\"ete,
+\emph{Stability in the Erd\H{o}s--Gallai theorems on cycles and paths},
+J. Combin. Theory Ser.~B \textbf{121} (2016), 197--228.
+
+\bibitem{Hall1935}
+P.~Hall,
+\emph{On representatives of subsets},
+J. London Math. Soc. \textbf{10} (1935), 26--30.
+
+\bibitem{JenssenSkokan2021}
+M.~Jenssen and J.~Skokan,
+\emph{Exact Ramsey numbers of odd cycles via nonlinear optimisation},
+Adv. Math. \textbf{376} (2021), 107444.
+
+\bibitem{KohayakawaSimonovitsSkokan2005}
+Y.~Kohayakawa, M.~Simonovits, and J.~Skokan,
+\emph{The 3-colored Ramsey number of odd cycles},
+Electron. Notes Discrete Math. \textbf{19} (2005), 397--402.
+
+\bibitem{Kopylov1977}
+G.~N. Kopylov,
+\emph{Maximal paths and cycles in a graph},
+Dokl. Akad. Nauk SSSR \textbf{234} (1977), 19--21;
+English transl., Soviet Math. Dokl. \textbf{18} (1977), 593--596.
+
+\bibitem{LiNing2021}
+B.~Li and B.~Ning,
+\emph{Exact bipartite Tur\'an numbers of large even cycles},
+J. Graph Theory \textbf{97} (2021), 642--656.
+
+\bibitem{Luczak1999}
+T.~{\L}uczak,
+\emph{$R(C_n, C_n, C_n) \le (4 + o(1))n$},
+J. Combin. Theory Ser.~B \textbf{75} (1999), 174--187.
+
+\bibitem{NikiforovSchelp2008}
+V.~Nikiforov and R.~H. Schelp,
+\emph{Cycles and stability},
+J. Combin. Theory Ser.~B \textbf{98} (2008), 69--84.
+
+\bibitem{Radziszowski2026}
+S.~P. Radziszowski,
+\emph{Small Ramsey numbers},
+Electron. J. Combin. Dynamic Survey DS1, Revision~18 (2026).
+
+\bibitem{Rosta1973}
+V.~Rosta,
+\emph{On a Ramsey-type problem of J.~A. Bondy and P.~Erd\H{o}s, I \& II},
+J. Combin. Theory Ser.~B \textbf{15} (1973), 94--120.
+
+\bibitem{RussellC9}
+A.~J.~D.~Russell,
+\emph{The three-color Ramsey number of the nine-cycle is $33$},
+companion manuscript (2026).
+
+\bibitem{SunYangWangLiXu2006}
+Y.~Sun, Y.~Yang, W.~Wang, B.~Li, and F.~Xu,
+\emph{Study of three color Ramsey numbers $R(C_{m_1}, C_{m_2}, C_{m_3})$},
+J. Dalian Univ. Technol. \textbf{46} (2006), no.~3, 428--433.
+
+\bibitem{VossZuluaga1977}
+H.-J. Voss and C.~Zuluaga,
+\emph{Maximale gerade und ungerade Kreise in Graphen~I},
+Wiss. Z. Tech. Hochsch. Ilmenau \textbf{23} (1977), no.~4, 57--70.
+
+\bibitem{YangRowlinson1992}
+Y.~Yang and P.~Rowlinson,
+\emph{On the third Ramsey numbers of graphs with five edges},
+J. Combin. Math. Combin. Comput. \textbf{11} (1992), 213--222.
+
+\bibitem{YangRowlinson1993}
+Y.~Yang and P.~Rowlinson,
+\emph{On graphs without $6$-cycles and related Ramsey numbers},
+Util. Math. \textbf{44} (1993), 192--196.
+
+\bibitem{Yu2026a}
+Y.~Yu,
+\emph{Bondy--Erd\H{o}s conjecture holds for odd $n \ge 7$ if two colours share $\le (n - 1)/2$ bipartizing vertices},
+Zenodo record 24722922 (December~1, 2026).
+
+\bibitem{Yu2026b}
+Y.~Yu,
+\emph{Bondy--Erd\H{o}s conjecture holds when two colours share a $\le (n + 1)/2$-vertex bipartizing set (odd $n \ge 7$)},
+Zenodo record 24764899 (December~3, 2026).
+
+\end{thebibliography}
+
+\end{document}

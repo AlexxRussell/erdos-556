@@ -1,0 +1,732 @@
+import OddAttachCertV3
+import CertAttachK13L29_C0
+import CertAttachK13L29_C1
+import CertAttachK13L29_C2
+import CertAttachK13L29_C3
+import CertAttachK13L29_C4
+import CertAttachK13L29_C5
+import CertAttachK13L29_C6
+import CertAttachK13L29_C7
+import CertAttachK13L29_C8
+import CertAttachK13L29_C9
+import CertAttachK13L29_C10
+import CertAttachK13L29_C11
+import CertAttachK13L29_C12
+import CertAttachK13L29_C13
+import CertAttachK13L29_C14
+import CertAttachK13L29_C15
+import CertAttachK13L29_C16
+import CertAttachK13L29_C17
+import CertAttachK13L29_C18
+import CertAttachK13L29_C19
+import CertAttachK13L29_C20
+import CertAttachK13L29_C21
+import CertAttachK13L29_C22
+import CertAttachK13L29_C23
+import CertAttachK13L29_C24
+import CertAttachK13L29_C25
+import CertAttachK13L29_C26
+import CertAttachK13L29_C27
+import CertAttachK13L29_C28
+import CertAttachK13L29_C29
+import CertAttachK13L29_C30
+import CertAttachK13L29_C31
+import CertAttachK13L29_C32
+import CertAttachK13L29_C33
+import CertAttachK13L29_C34
+import CertAttachK13L29_C35
+import CertAttachK13L29_C36
+import CertAttachK13L29_C37
+import CertAttachK13L29_C38
+import CertAttachK13L29_C39
+import CertAttachK13L29_C40
+import CertAttachK13L29_C41
+import CertAttachK13L29_C42
+import CertAttachK13L29_C43
+import CertAttachK13L29_C44
+import CertAttachK13L29_C45
+import CertAttachK13L29_C46
+import CertAttachK13L29_C47
+import CertAttachK13L29_C48
+import CertAttachK13L29_C49
+import CertAttachK13L29_C50
+import CertAttachK13L29_C51
+import CertAttachK13L29_C52
+import CertAttachK13L29_C53
+import CertAttachK13L29_C54
+import CertAttachK13L29_C55
+import CertAttachK13L29_C56
+import CertAttachK13L29_C57
+import CertAttachK13L29_C58
+import CertAttachK13L29_C59
+import CertAttachK13L29_C60
+import CertAttachK13L29_C61
+import CertAttachK13L29_C62
+import CertAttachK13L29_C63
+import CertAttachK13L29_C64
+import CertAttachK13L29_C65
+import CertAttachK13L29_C66
+import CertAttachK13L29_C67
+import CertAttachK13L29_C68
+import CertAttachK13L29_C69
+import CertAttachK13L29_C70
+import CertAttachK13L29_C71
+import CertAttachK13L29_C72
+import CertAttachK13L29_C73
+import CertAttachK13L29_C74
+import CertAttachK13L29_C75
+import CertAttachK13L29_C76
+import CertAttachK13L29_C77
+import CertAttachK13L29_C78
+import CertAttachK13L29_C79
+import CertAttachK13L29_C80
+import CertAttachK13L29_C81
+import CertAttachK13L29_C82
+import CertAttachK13L29_C83
+import CertAttachK13L29_C84
+import CertAttachK13L29_C85
+import CertAttachK13L29_C86
+import CertAttachK13L29_C87
+import CertAttachK13L29_C88
+import CertAttachK13L29_C89
+import CertAttachK13L29_C90
+import CertAttachK13L29_C91
+import CertAttachK13L29_C92
+import CertAttachK13L29_C93
+import CertAttachK13L29_C94
+import CertAttachK13L29_C95
+import CertAttachK13L29_C96
+import CertAttachK13L29_C97
+import CertAttachK13L29_C98
+import CertAttachK13L29_C99
+import CertAttachK13L29_C100
+import CertAttachK13L29_C101
+import CertAttachK13L29_C102
+import CertAttachK13L29_C103
+import CertAttachK13L29_C104
+import CertAttachK13L29_C105
+import CertAttachK13L29_C106
+import CertAttachK13L29_C107
+import CertAttachK13L29_C108
+import CertAttachK13L29_C109
+import CertAttachK13L29_C110
+import CertAttachK13L29_C111
+import CertAttachK13L29_C112
+
+open OddMidAttachV3 OddMidLocal
+
+namespace CertAttachK13L29
+set_option maxHeartbeats 4000000
+set_option maxRecDepth 8192
+
+private abbrev z1 : Trie := .node (.leaf 0) (.leaf 0)
+private abbrev z2 : Trie := .node z1 z1
+private abbrev z3 : Trie := .node z2 z2
+private abbrev z4 : Trie := .node z3 z3
+private abbrev z5 : Trie := .node z4 z4
+private abbrev z6 : Trie := .node z5 z5
+
+private def forb0Lit : Trie := (.node (.node (.node (.node (.node (.node (.leaf 33554448) (.leaf 67108896)) (.node (.leaf 134217792) (.leaf 268435584))) (.node (.node (.leaf 257) (.leaf 514)) (.node (.leaf 1028) (.leaf 2056)))) (.node (.node (.node (.leaf 4112) (.leaf 8224)) (.node (.leaf 16448) (.leaf 32896))) (.node (.node (.leaf 65792) (.leaf 131584)) (.node (.leaf 263168) (.leaf 526336))))) (.node (.node (.node (.node (.leaf 1052672) (.leaf 2105344)) (.node (.leaf 4210688) (.leaf 8421376))) (.node (.node (.leaf 16842752) (.leaf 33685504)) (.node (.leaf 67371008) (.leaf 134742016)))) (.node (.node (.node (.leaf 269484032) (.leaf 2097153)) (.node (.leaf 4194306) (.leaf 8388612))) (.node (.node (.leaf 16777224) (.leaf 0)) z1)))) z5)
+
+private theorem forb0Lit_eq : buildForb0 29 1 = forb0Lit := by rfl
+
+private lemma split_ok_helper {v chosen cpop avail : ℕ} {yes no : AttachEnum}
+    (hno : checkAttachEnum 13 1 7 22 15 76 (buildForb0 29 1) [] 0 29 chosen cpop (avail - (1 <<< v)) no = true)
+    (hyes : checkAttachEnum 13 1 7 22 15 76 (buildForb0 29 1) [] 0 29 (chosen ||| (1 <<< v)) (cpop + 1) (bitDiff avail (forbGet forb0Lit v ||| (1 <<< v))) yes = true)
+    (hv : (decide (v < 29) && avail.testBit v) = true) :
+    checkAttachEnum 13 1 7 22 15 76 (buildForb0 29 1) [] 0 29 chosen cpop avail (.split v yes no) = true := by
+  rw [← forb0Lit_eq] at hyes
+  rw [Bool.and_eq_true] at hv
+  simp only [checkAttachEnum, Bool.and_eq_true]
+  refine ⟨⟨hv, hno⟩, ?_⟩
+  split
+  · rfl
+  · exact hyes
+
+noncomputable def topEnum : AttachEnum :=
+  (.split 28 (.skipNonCanon false 4) (.split 27 sub_0 (.split 26 sub_1 (.split 25 (.skipNonCanon false 28) (.split 24 sub_2 (.split 23 sub_3 (.split 22 (.split 21 sub_84 sub_85) (.split 21 (.split 20 (.split 19 (.split 18 sub_31 (.split 14 sub_34 (.split 13 sub_35 (.split 12 (.split 11 sub_82 sub_83) (.split 11 (.split 10 (.split 9 (.split 8 sub_96 (.split 4 (.skipNonCanon false 28) (.split 3 sub_97 sub_98))) (.skipNonCanon false 10)) (.skipNonCanon false 10)) (.skipNonCanon false 10)))))) (.split 18 sub_10 (.split 15 sub_14 (.split 14 sub_15 (.split 13 (.split 12 sub_87 sub_88) (.split 12 (.split 11 (.split 10 (.split 9 sub_45 (.split 5 (.skipNonCanon true 13) (.split 4 (.skipNonCanon false 28) (.split 3 sub_47 (.split 2 (.split 1 (.split 0 sub_58 (.skipNonCanon false 19)) (.skipNonCanon false 19)) (.skipNonCanon false 19)))))) sub_23) (.skipNonCanon false 9)) (.skipNonCanon false 9))))))) (.split 19 (.split 18 (.split 16 sub_37 (.split 13 sub_38 (.split 12 sub_39 (.split 11 (.split 10 sub_68 sub_69) sub_46)))) (.split 16 sub_7 (.split 14 sub_8 (.split 13 sub_9 (.split 12 (.split 11 (.split 10 (.split 9 sub_36 (.split 5 sub_61 (.split 4 (.skipNonCanon false 28) (.split 3 sub_62 sub_63)))) sub_25) sub_17) (.split 11 (.split 10 (.split 9 sub_80 sub_81) sub_72) (.skipNonCanon false 10))))))) (.split 18 sub_70 sub_71))) (.split 20 (.split 19 (.split 18 (.split 17 sub_11 (.split 13 sub_12 (.split 12 sub_13 (.split 11 (.split 10 (.split 9 sub_78 sub_79) (.split 9 sub_108 sub_109)) (.split 10 (.split 9 (.split 8 sub_67 (.split 7 sub_93 (.split 4 (.skipNonCanon false 28) (.split 3 sub_94 sub_95)))) sub_52) sub_51))))) (.split 17 sub_4 (.split 14 sub_5 (.split 13 sub_6 (.split 12 (.split 11 (.split 10 (.split 9 sub_44 (.split 5 (.skipNonCanon true 21) (.split 4 (.skipNonCanon false 28) (.split 3 sub_54 (.split 2 (.split 1 (.split 0 sub_91 (.skipNonCanon false 28)) (.skipNonCanon true 21)) (.skipNonCanon false 19)))))) sub_26) sub_18) (.split 11 (.split 10 (.split 9 (.split 8 sub_33 (.split 4 (.skipNonCanon false 28) (.split 3 sub_50 (.split 2 (.split 1 (.split 0 sub_56 (.skipNonCanon false 28)) (.skipNonCanon true 21)) (.done 7 .triv))))) sub_24) sub_20) sub_16)))))) (.split 18 (.split 17 (.split 15 sub_103 (.split 12 sub_110 (.split 11 sub_111 sub_112))) (.split 15 sub_27 (.split 13 sub_28 (.split 12 sub_29 (.split 11 (.split 10 (.split 9 (.split 8 sub_74 sub_75) sub_66) sub_57) sub_49))))) (.split 17 sub_30 (.split 15 sub_40 (.split 14 sub_41 (.split 13 sub_43 (.split 12 (.split 11 (.split 10 (.split 9 sub_101 sub_102) sub_92) sub_86) sub_73))))))) (.split 19 (.split 18 (.split 17 (.split 16 sub_60 (.split 12 sub_64 (.split 11 sub_65 (.split 10 sub_76 sub_77)))) (.split 16 sub_19 (.split 13 sub_21 (.split 12 sub_22 (.split 11 (.split 10 (.split 9 (.split 8 sub_59 (.split 4 (.skipNonCanon false 28) (.split 3 sub_106 sub_107))) sub_53) sub_48) sub_32))))) (.split 17 (.split 16 sub_104 sub_105) (.split 16 sub_99 sub_100))) (.split 18 (.split 17 (.split 16 sub_89 sub_90) sub_55) sub_42)))))))))))
+
+noncomputable def cert : AttachNode := .branch none [] topEnum
+
+theorem topEnum_ok : checkAttachEnum 13 1 7 22 15 76 (buildForb0 29 1) [] 0 29 0 0 536870911 topEnum = true := by
+  unfold topEnum
+  exact split_ok_helper (by
+    exact split_ok_helper (by
+      exact split_ok_helper (by
+        exact split_ok_helper (by
+          exact split_ok_helper (by
+            exact split_ok_helper (by
+              exact split_ok_helper (by
+                exact split_ok_helper (by
+                  exact split_ok_helper (by
+                    exact split_ok_helper (by
+                      exact split_ok_helper (by
+                        exact sub_42_ok
+                      ) (by
+                        exact split_ok_helper (by
+                          exact sub_55_ok
+                        ) (by
+                          exact split_ok_helper (by
+                            exact sub_90_ok
+                          ) (by
+                            exact sub_89_ok
+                          ) (by rfl)
+                        ) (by rfl)
+                      ) (by rfl)
+                    ) (by
+                      exact split_ok_helper (by
+                        exact split_ok_helper (by
+                          exact split_ok_helper (by
+                            exact sub_100_ok
+                          ) (by
+                            exact sub_99_ok
+                          ) (by rfl)
+                        ) (by
+                          exact split_ok_helper (by
+                            exact sub_105_ok
+                          ) (by
+                            exact sub_104_ok
+                          ) (by rfl)
+                        ) (by rfl)
+                      ) (by
+                        exact split_ok_helper (by
+                          exact split_ok_helper (by
+                            exact split_ok_helper (by
+                              exact split_ok_helper (by
+                                exact split_ok_helper (by
+                                  exact sub_32_ok
+                                ) (by
+                                  exact split_ok_helper (by
+                                    exact sub_48_ok
+                                  ) (by
+                                    exact split_ok_helper (by
+                                      exact sub_53_ok
+                                    ) (by
+                                      exact split_ok_helper (by
+                                        exact split_ok_helper (by
+                                          exact split_ok_helper (by
+                                            exact sub_107_ok
+                                          ) (by
+                                            exact sub_106_ok
+                                          ) (by rfl)
+                                        ) (by
+                                          rfl
+                                        ) (by rfl)
+                                      ) (by
+                                        exact sub_59_ok
+                                      ) (by rfl)
+                                    ) (by rfl)
+                                  ) (by rfl)
+                                ) (by rfl)
+                              ) (by
+                                exact sub_22_ok
+                              ) (by rfl)
+                            ) (by
+                              exact sub_21_ok
+                            ) (by rfl)
+                          ) (by
+                            exact sub_19_ok
+                          ) (by rfl)
+                        ) (by
+                          exact split_ok_helper (by
+                            exact split_ok_helper (by
+                              exact split_ok_helper (by
+                                exact split_ok_helper (by
+                                  exact sub_77_ok
+                                ) (by
+                                  exact sub_76_ok
+                                ) (by rfl)
+                              ) (by
+                                exact sub_65_ok
+                              ) (by rfl)
+                            ) (by
+                              exact sub_64_ok
+                            ) (by rfl)
+                          ) (by
+                            exact sub_60_ok
+                          ) (by rfl)
+                        ) (by rfl)
+                      ) (by rfl)
+                    ) (by rfl)
+                  ) (by
+                    exact split_ok_helper (by
+                      exact split_ok_helper (by
+                        exact split_ok_helper (by
+                          exact split_ok_helper (by
+                            exact split_ok_helper (by
+                              exact split_ok_helper (by
+                                exact split_ok_helper (by
+                                  exact sub_73_ok
+                                ) (by
+                                  exact split_ok_helper (by
+                                    exact sub_86_ok
+                                  ) (by
+                                    exact split_ok_helper (by
+                                      exact sub_92_ok
+                                    ) (by
+                                      exact split_ok_helper (by
+                                        exact sub_102_ok
+                                      ) (by
+                                        exact sub_101_ok
+                                      ) (by rfl)
+                                    ) (by rfl)
+                                  ) (by rfl)
+                                ) (by rfl)
+                              ) (by
+                                exact sub_43_ok
+                              ) (by rfl)
+                            ) (by
+                              exact sub_41_ok
+                            ) (by rfl)
+                          ) (by
+                            exact sub_40_ok
+                          ) (by rfl)
+                        ) (by
+                          exact sub_30_ok
+                        ) (by rfl)
+                      ) (by
+                        exact split_ok_helper (by
+                          exact split_ok_helper (by
+                            exact split_ok_helper (by
+                              exact split_ok_helper (by
+                                exact split_ok_helper (by
+                                  exact sub_49_ok
+                                ) (by
+                                  exact split_ok_helper (by
+                                    exact sub_57_ok
+                                  ) (by
+                                    exact split_ok_helper (by
+                                      exact sub_66_ok
+                                    ) (by
+                                      exact split_ok_helper (by
+                                        exact sub_75_ok
+                                      ) (by
+                                        exact sub_74_ok
+                                      ) (by rfl)
+                                    ) (by rfl)
+                                  ) (by rfl)
+                                ) (by rfl)
+                              ) (by
+                                exact sub_29_ok
+                              ) (by rfl)
+                            ) (by
+                              exact sub_28_ok
+                            ) (by rfl)
+                          ) (by
+                            exact sub_27_ok
+                          ) (by rfl)
+                        ) (by
+                          exact split_ok_helper (by
+                            exact split_ok_helper (by
+                              exact split_ok_helper (by
+                                exact sub_112_ok
+                              ) (by
+                                exact sub_111_ok
+                              ) (by rfl)
+                            ) (by
+                              exact sub_110_ok
+                            ) (by rfl)
+                          ) (by
+                            exact sub_103_ok
+                          ) (by rfl)
+                        ) (by rfl)
+                      ) (by rfl)
+                    ) (by
+                      exact split_ok_helper (by
+                        exact split_ok_helper (by
+                          exact split_ok_helper (by
+                            exact split_ok_helper (by
+                              exact split_ok_helper (by
+                                exact split_ok_helper (by
+                                  exact sub_16_ok
+                                ) (by
+                                  exact split_ok_helper (by
+                                    exact sub_20_ok
+                                  ) (by
+                                    exact split_ok_helper (by
+                                      exact sub_24_ok
+                                    ) (by
+                                      exact split_ok_helper (by
+                                        exact split_ok_helper (by
+                                          exact split_ok_helper (by
+                                            exact split_ok_helper (by
+                                              rfl
+                                            ) (by
+                                              exact split_ok_helper (by
+                                                rfl
+                                              ) (by
+                                                exact split_ok_helper (by
+                                                  rfl
+                                                ) (by
+                                                  exact sub_56_ok
+                                                ) (by rfl)
+                                              ) (by rfl)
+                                            ) (by rfl)
+                                          ) (by
+                                            exact sub_50_ok
+                                          ) (by rfl)
+                                        ) (by
+                                          rfl
+                                        ) (by rfl)
+                                      ) (by
+                                        exact sub_33_ok
+                                      ) (by rfl)
+                                    ) (by rfl)
+                                  ) (by rfl)
+                                ) (by rfl)
+                              ) (by
+                                exact split_ok_helper (by
+                                  exact sub_18_ok
+                                ) (by
+                                  exact split_ok_helper (by
+                                    exact sub_26_ok
+                                  ) (by
+                                    exact split_ok_helper (by
+                                      exact split_ok_helper (by
+                                        exact split_ok_helper (by
+                                          exact split_ok_helper (by
+                                            exact split_ok_helper (by
+                                              rfl
+                                            ) (by
+                                              exact split_ok_helper (by
+                                                rfl
+                                              ) (by
+                                                exact split_ok_helper (by
+                                                  rfl
+                                                ) (by
+                                                  exact sub_91_ok
+                                                ) (by rfl)
+                                              ) (by rfl)
+                                            ) (by rfl)
+                                          ) (by
+                                            exact sub_54_ok
+                                          ) (by rfl)
+                                        ) (by
+                                          rfl
+                                        ) (by rfl)
+                                      ) (by
+                                        rfl
+                                      ) (by rfl)
+                                    ) (by
+                                      exact sub_44_ok
+                                    ) (by rfl)
+                                  ) (by rfl)
+                                ) (by rfl)
+                              ) (by rfl)
+                            ) (by
+                              exact sub_6_ok
+                            ) (by rfl)
+                          ) (by
+                            exact sub_5_ok
+                          ) (by rfl)
+                        ) (by
+                          exact sub_4_ok
+                        ) (by rfl)
+                      ) (by
+                        exact split_ok_helper (by
+                          exact split_ok_helper (by
+                            exact split_ok_helper (by
+                              exact split_ok_helper (by
+                                exact split_ok_helper (by
+                                  exact sub_51_ok
+                                ) (by
+                                  exact split_ok_helper (by
+                                    exact sub_52_ok
+                                  ) (by
+                                    exact split_ok_helper (by
+                                      exact split_ok_helper (by
+                                        exact split_ok_helper (by
+                                          exact split_ok_helper (by
+                                            exact sub_95_ok
+                                          ) (by
+                                            exact sub_94_ok
+                                          ) (by rfl)
+                                        ) (by
+                                          rfl
+                                        ) (by rfl)
+                                      ) (by
+                                        exact sub_93_ok
+                                      ) (by rfl)
+                                    ) (by
+                                      exact sub_67_ok
+                                    ) (by rfl)
+                                  ) (by rfl)
+                                ) (by rfl)
+                              ) (by
+                                exact split_ok_helper (by
+                                  exact split_ok_helper (by
+                                    exact sub_109_ok
+                                  ) (by
+                                    exact sub_108_ok
+                                  ) (by rfl)
+                                ) (by
+                                  exact split_ok_helper (by
+                                    exact sub_79_ok
+                                  ) (by
+                                    exact sub_78_ok
+                                  ) (by rfl)
+                                ) (by rfl)
+                              ) (by rfl)
+                            ) (by
+                              exact sub_13_ok
+                            ) (by rfl)
+                          ) (by
+                            exact sub_12_ok
+                          ) (by rfl)
+                        ) (by
+                          exact sub_11_ok
+                        ) (by rfl)
+                      ) (by rfl)
+                    ) (by rfl)
+                  ) (by rfl)
+                ) (by
+                  exact split_ok_helper (by
+                    exact split_ok_helper (by
+                      exact split_ok_helper (by
+                        exact sub_71_ok
+                      ) (by
+                        exact sub_70_ok
+                      ) (by rfl)
+                    ) (by
+                      exact split_ok_helper (by
+                        exact split_ok_helper (by
+                          exact split_ok_helper (by
+                            exact split_ok_helper (by
+                              exact split_ok_helper (by
+                                exact split_ok_helper (by
+                                  rfl
+                                ) (by
+                                  exact split_ok_helper (by
+                                    exact sub_72_ok
+                                  ) (by
+                                    exact split_ok_helper (by
+                                      exact sub_81_ok
+                                    ) (by
+                                      exact sub_80_ok
+                                    ) (by rfl)
+                                  ) (by rfl)
+                                ) (by rfl)
+                              ) (by
+                                exact split_ok_helper (by
+                                  exact sub_17_ok
+                                ) (by
+                                  exact split_ok_helper (by
+                                    exact sub_25_ok
+                                  ) (by
+                                    exact split_ok_helper (by
+                                      exact split_ok_helper (by
+                                        exact split_ok_helper (by
+                                          exact split_ok_helper (by
+                                            exact sub_63_ok
+                                          ) (by
+                                            exact sub_62_ok
+                                          ) (by rfl)
+                                        ) (by
+                                          rfl
+                                        ) (by rfl)
+                                      ) (by
+                                        exact sub_61_ok
+                                      ) (by rfl)
+                                    ) (by
+                                      exact sub_36_ok
+                                    ) (by rfl)
+                                  ) (by rfl)
+                                ) (by rfl)
+                              ) (by rfl)
+                            ) (by
+                              exact sub_9_ok
+                            ) (by rfl)
+                          ) (by
+                            exact sub_8_ok
+                          ) (by rfl)
+                        ) (by
+                          exact sub_7_ok
+                        ) (by rfl)
+                      ) (by
+                        exact split_ok_helper (by
+                          exact split_ok_helper (by
+                            exact split_ok_helper (by
+                              exact split_ok_helper (by
+                                exact sub_46_ok
+                              ) (by
+                                exact split_ok_helper (by
+                                  exact sub_69_ok
+                                ) (by
+                                  exact sub_68_ok
+                                ) (by rfl)
+                              ) (by rfl)
+                            ) (by
+                              exact sub_39_ok
+                            ) (by rfl)
+                          ) (by
+                            exact sub_38_ok
+                          ) (by rfl)
+                        ) (by
+                          exact sub_37_ok
+                        ) (by rfl)
+                      ) (by rfl)
+                    ) (by rfl)
+                  ) (by
+                    exact split_ok_helper (by
+                      exact split_ok_helper (by
+                        exact split_ok_helper (by
+                          exact split_ok_helper (by
+                            exact split_ok_helper (by
+                              exact split_ok_helper (by
+                                rfl
+                              ) (by
+                                exact split_ok_helper (by
+                                  rfl
+                                ) (by
+                                  exact split_ok_helper (by
+                                    exact sub_23_ok
+                                  ) (by
+                                    exact split_ok_helper (by
+                                      exact split_ok_helper (by
+                                        exact split_ok_helper (by
+                                          exact split_ok_helper (by
+                                            exact split_ok_helper (by
+                                              rfl
+                                            ) (by
+                                              exact split_ok_helper (by
+                                                rfl
+                                              ) (by
+                                                exact split_ok_helper (by
+                                                  rfl
+                                                ) (by
+                                                  exact sub_58_ok
+                                                ) (by rfl)
+                                              ) (by rfl)
+                                            ) (by rfl)
+                                          ) (by
+                                            exact sub_47_ok
+                                          ) (by rfl)
+                                        ) (by
+                                          rfl
+                                        ) (by rfl)
+                                      ) (by
+                                        rfl
+                                      ) (by rfl)
+                                    ) (by
+                                      exact sub_45_ok
+                                    ) (by rfl)
+                                  ) (by rfl)
+                                ) (by rfl)
+                              ) (by rfl)
+                            ) (by
+                              exact split_ok_helper (by
+                                exact sub_88_ok
+                              ) (by
+                                exact sub_87_ok
+                              ) (by rfl)
+                            ) (by rfl)
+                          ) (by
+                            exact sub_15_ok
+                          ) (by rfl)
+                        ) (by
+                          exact sub_14_ok
+                        ) (by rfl)
+                      ) (by
+                        exact sub_10_ok
+                      ) (by rfl)
+                    ) (by
+                      exact split_ok_helper (by
+                        exact split_ok_helper (by
+                          exact split_ok_helper (by
+                            exact split_ok_helper (by
+                              exact split_ok_helper (by
+                                rfl
+                              ) (by
+                                exact split_ok_helper (by
+                                  rfl
+                                ) (by
+                                  exact split_ok_helper (by
+                                    rfl
+                                  ) (by
+                                    exact split_ok_helper (by
+                                      exact split_ok_helper (by
+                                        exact split_ok_helper (by
+                                          exact sub_98_ok
+                                        ) (by
+                                          exact sub_97_ok
+                                        ) (by rfl)
+                                      ) (by
+                                        rfl
+                                      ) (by rfl)
+                                    ) (by
+                                      exact sub_96_ok
+                                    ) (by rfl)
+                                  ) (by rfl)
+                                ) (by rfl)
+                              ) (by rfl)
+                            ) (by
+                              exact split_ok_helper (by
+                                exact sub_83_ok
+                              ) (by
+                                exact sub_82_ok
+                              ) (by rfl)
+                            ) (by rfl)
+                          ) (by
+                            exact sub_35_ok
+                          ) (by rfl)
+                        ) (by
+                          exact sub_34_ok
+                        ) (by rfl)
+                      ) (by
+                        exact sub_31_ok
+                      ) (by rfl)
+                    ) (by rfl)
+                  ) (by rfl)
+                ) (by rfl)
+              ) (by
+                exact split_ok_helper (by
+                  exact sub_85_ok
+                ) (by
+                  exact sub_84_ok
+                ) (by rfl)
+              ) (by rfl)
+            ) (by
+              exact sub_3_ok
+            ) (by rfl)
+          ) (by
+            exact sub_2_ok
+          ) (by rfl)
+        ) (by
+          rfl
+        ) (by rfl)
+      ) (by
+        exact sub_1_ok
+      ) (by rfl)
+    ) (by
+      exact sub_0_ok
+    ) (by rfl)
+  ) (by
+    rfl
+  ) (by rfl)
+
+private lemma branch_ok (e : AttachEnum)
+    (h : checkAttachEnum 13 1 7 22 15 76 (buildForb0 29 1) [] 0 29 0 0 536870911 e = true) :
+    checkAttachNode 13 1 7 22 15 76 (buildForb0 29 1) [] 0 29 (.branch none [] e) = true := by
+  rw [checkAttachNode.eq_def]
+  exact h
+
+theorem cert_ok : checkAttachNode 13 1 7 22 15 76 (buildForb0 29 1) [] 0 29 cert = true :=
+  branch_ok topEnum topEnum_ok
+
+theorem cross_bound {V : Type*} [DecidableEq V] {G : SimpleGraph V} [DecidableRel G.Adj]
+    {S : Finset V} {f : Fin 29 → V}
+    (hf_inj : Function.Injective f) (hf_mem : ∀ i, f i ∈ S)
+    (hf_adj : ∀ i, G.Adj (f i) (f (OddMidLocal.step i)))
+    (hno : ∀ u : ℕ, 13 ≤ u → u < 14 → ¬ HasCycleIn G S (2 * u + 1))
+    (hdeg : ∀ i, 14 ≤ deg G S (f i))
+    (hU_lo : 15 ≤ (S \ Finset.univ.image f).card)
+    (hU_hi : (S \ Finset.univ.image f).card ≤ 76) :
+    crossEdges G (S \ Finset.univ.image f) (Finset.univ.image f) ≤
+      7 * (S \ Finset.univ.image f).card + 22 :=
+  attach_cert_sound (k := 13) (m := 1) (p := 7) (b := 22) (mn := 15) (mx := 76)
+    (by omega) (by omega) (by omega) (by omega)
+    hf_inj hf_mem hf_adj hno hdeg hU_lo hU_hi cert cert_ok
+
+#check cross_bound
+#print axioms cross_bound
+end CertAttachK13L29
