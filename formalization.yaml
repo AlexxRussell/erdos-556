@@ -1,0 +1,132 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/mathlib-initiative/formalization.yaml/main/schema/formalization.schema.json
+version: "v0.4"
+
+project:
+  name: "A Regularity-Free Resolution of the Bondy-Erdos Three-Color Cycle Ramsey Conjecture (Erdos Problem 556)"
+  description: >-
+    Complete formal proof in Lean 4 of the Bondy-Erdos three-colour cycle Ramsey conjecture
+    (Erdos Problem 556): R_3(C_n) <= 4n - 3 for every integer n >= 4, with exact equality
+    R_3(C_{2k+1}) = 8k + 1 for every odd n >= 5. The proof avoids Szemeredi's regularity lemma
+    entirely, combining extremal edge estimates for all even cycles, a two-colour stability theorem
+    bounding colour-class independence numbers, exact small and middle-range odd-cycle analyses,
+    and a uniform coupling argument for all odd cycles n >= 29. Both the multicolourRamsey
+    statements and definition-free symmetric colouring theorems are verified.
+  authors:
+    - "Alexander J. D. Russell"
+  license: "MIT"
+  responsible_maintainers:
+    - "Alexander J. D. Russell"
+
+classification:
+  arxiv: ["math.CO"]
+  msc2020: ["05C55", "05D10", "05C38", "05C35"]
+
+sources:
+  - title: "A Regularity-Free Resolution of the Bondy-Erdos Three-Color Cycle Ramsey Conjecture"
+    authors:
+      - "Alexander J. D. Russell"
+    id: "https://doi.org/10.5281/zenodo.25295771"
+    type: "paper"
+    location: "https://zenodo.org/records/25295771"
+    relationship: "formalizes"
+    note: "Co-released manuscript and complete formalization archive (v1.0.0); this Palomar branch ports the archived Lean 4.33.1 proof to Lean 4.37.0 with module headers."
+    license: "CC-BY-4.0"
+    author_endorsement: "participated"
+  - title: "Ramsey numbers for cycles in graphs"
+    authors:
+      - "J. A. Bondy"
+      - "P. Erdos"
+    id: "https://doi.org/10.1016/0095-8956(73)90032-4"
+    type: "paper"
+    relationship: "background"
+    note: "Conjectured R_3(C_n) <= 4n - 3 for n >= 4 and proved the matching lower bound 4n - 3 for odd n."
+  - title: "On the combinatorial problems which I would most like to see solved"
+    authors:
+      - "P. Erdos"
+    id: "https://doi.org/10.1007/BF02579174"
+    type: "paper"
+    relationship: "background"
+    note: "Included the three-colour cycle Ramsey bound as Erdos Problem 556."
+  - title: "Erdos Problem 556"
+    contributors:
+      - name: "Thomas F. Bloom"
+        role: "editor"
+      - name: "J. A. Bondy"
+        role: "problem-proposer"
+      - name: "P. Erdos"
+        role: "problem-proposer"
+    id: "https://www.erdosproblems.com/556"
+    type: "web discussion"
+    location: "https://www.erdosproblems.com/556"
+    relationship: "background"
+    note: "Canonical problem page on erdosproblems.com."
+
+related_formalizations:
+  - id: "https://github.com/google-deepmind/formal-conjectures/blob/9097e2f90e66d2f6244209cb1c07f7120d17ec53/FormalConjectures/ErdosProblems/556.lean"
+    relationship: "independent"
+    note: "Defines the same multicolourRamsey (cycleGraph n) 3 <= 4 * n - 3 target using identical IsEdgeColouring and multicolourRamsey definitions; Erdos556Challenge reproduces those definitions directly over Mathlib so the challenge compiles without external dependencies."
+
+status:
+  scope: >-
+    Complete formal proof of R_3(C_n) <= 4n - 3 for all n >= 4 and exact equality
+    R_3(C_n) = 4n - 3 for all odd n >= 5, together with definition-free symmetric colouring upper
+    and odd lower bounds. All ten proof suites are included directly under Erdos556Lib/.
+  sorry_count: 0
+  sorry_in_definitions: 0
+  axioms: []
+
+automation:
+  methods:
+    - method: "agent"
+      models: ["OpenAI GPT-6.3-Astra", "Anthropic Claude", "Google Gemini 4 Neon"]
+      framework: "Multi-agent proof search, adversarial auditing, and Lean 4 formalization workflow"
+      tool_setup: "Human-directed strategy, verification pipeline, and Lean 4 kernel checking"
+      cost:
+        wall_time: "Approximately 2 days including clean-room rebuilds and blind adversarial review"
+        spend_usd: "subscription-based"
+        hardware: "Local workstation (Apple Silicon Mac)"
+      prompting_notes: "Regularity-free decomposition into even-cycle extremal bounds, universal two-colour stability, middle-range certificate trees, and uniform odd tail coupling."
+  spend_usd: "subscription-based"
+  notes: >-
+    The author directed problem formulation, proof strategy, literature checks, and verification.
+    Large language models assisted with proof search, case analysis, drafting, adversarial review,
+    and Lean 4 formalization. Every theorem in Erdos556Solution is independently verified by the
+    Lean kernel using only propext, Classical.choice, and Quot.sound.
+
+fidelity:
+  divergences: "None known. Both the multicolourRamsey statements and the definition-free symmetric colouring theorems match the manuscript and Formal Conjectures statements verbatim."
+
+review:
+  status: "self-assessed"
+  reviewers:
+    - "Alexander J. D. Russell"
+  notes: >-
+    All ten suites independently rebuilt from zero project .olean files in stock Lean 4.33.1 with
+    zero warnings and strictly standard axioms, plus five blind adversarial audits prior to the
+    Zenodo v1.0.0 release, followed by Lean 4.37.0 module-system port and Palomar preflight.
+
+alignment:
+  namespace: "Erdos556Palomar"
+  statements:
+    - source: "Main Theorem (Erdos Problem 556)"
+      lean: "Erdos556Palomar.erdos_556"
+      module: "Erdos556Solution"
+      status: "proved"
+      note: "Proves R_3(C_n) <= 4n - 3 for every n >= 4."
+    - source: "Exact Odd Equality"
+      lean: "Erdos556Palomar.erdos_556_odd_eq"
+      module: "Erdos556Solution"
+      status: "proved"
+      note: "Proves R_3(C_n) = 4n - 3 for every odd n >= 5."
+    - source: "Definition-Free Upper Bound"
+      lean: "Erdos556Palomar.raw_upper_closed"
+      module: "Erdos556Solution"
+      status: "proved"
+      note: "Directly produces an injective monochromatic closed n-cycle in any symmetric 3-colouring of K_{4n-3}."
+    - source: "Definition-Free Odd Lower Bound"
+      lean: "Erdos556Palomar.raw_odd_lower"
+      module: "Erdos556Solution"
+      status: "proved"
+      note: "Constructs a symmetric 3-colouring of K_{4n-4} avoiding monochromatic injective n-cycles for every odd n >= 5."
+
+acknowledgements: "Lean 4, Mathlib, Formal Conjectures, and the Palomar verification toolchain."

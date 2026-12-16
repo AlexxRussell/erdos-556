@@ -1,0 +1,17 @@
+{
+  "challenge_module": "Erdos556Challenge",
+  "solution_module": "Erdos556Solution",
+  "theorem_names": [
+    "Erdos556Palomar.erdos_556",
+    "Erdos556Palomar.erdos_556_odd_eq",
+    "Erdos556Palomar.raw_upper_closed",
+    "Erdos556Palomar.raw_odd_lower"
+  ],
+  "definition_names": [],
+  "permitted_axioms": [
+    "propext",
+    "Quot.sound",
+    "Classical.choice"
+  ],
+  "enable_nanoda": true
+}

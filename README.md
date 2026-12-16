@@ -1,8 +1,10 @@
 # A Regularity-Free Resolution of the Bondy–Erdős Three-Color Cycle Ramsey Conjecture
 
-Alexander J. D. Russell · [ORCID 0009-0005-1759-4460](https://orcid.org/0009-0005-1759-4460) · Version 1.0.0
+Alexander J. D. Russell · [ORCID 0009-0005-1759-4460](https://orcid.org/0009-0005-1759-4460) · Version 1.0.0 ([Zenodo DOI 10.5281/zenodo.25295771](https://doi.org/10.5281/zenodo.25295771))
 
-[Read the paper](paper/ERDOS556_COMPLETE_PAPER.pdf) · [LaTeX source](paper/ERDOS556_COMPLETE_PAPER.tex) · [Citation metadata](ZENODO_METADATA.json)
+[Read the paper](paper/ERDOS556_COMPLETE_PAPER.pdf) · [LaTeX source](paper/ERDOS556_COMPLETE_PAPER.tex) · [Citation metadata](ZENODO_METADATA.json) · [Palomar metadata](formalization.yaml)
+
+> **Palomar branch (`palomar`):** This branch ports the archived Lean 4.33.1 formalization (preserved immutably at tag [`v1.0.0`](https://github.com/AlexxRussell/erdos-556/releases/tag/v1.0.0) and Zenodo [`10.5281/zenodo.25295771`](https://doi.org/10.5281/zenodo.25295771)) to Lean `4.37.0` with `module` headers, `Erdos556Challenge.lean`, `Erdos556Solution.lean`, `comparator.json`, and `formalization.yaml` for independent verification on the Palomar Registry. Run `lake build Erdos556Lib Erdos556Challenge Erdos556Solution` to build directly.
 
 We prove that R₃(Cₙ) ≤ 4n − 3 for every n ≥ 4, with equality for every odd n ≥ 5. This resolves the Bondy–Erdős cycle conjecture, Erdős Problem 556. The proof uses extremal edge estimates for even cycles and a two-colour stability theorem that bounds independence numbers in the odd case. A coupling argument treats long odd cycles without the regularity lemma. The accompanying Lean 4 formalization includes direct statements about symmetric colourings and injective cycles.
 
