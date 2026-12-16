@@ -1,9 +1,10 @@
 module
 
-public import Erdos556Lib.OddCond7Cert
+public import Erdos556Lib.OddCond7CertCore
 public import Erdos556Lib.CertCond7K13L29_Trie
+import Erdos556Lib.CertAttachK10L27_Data
 
-@[expose] public section
+public section
 
 open OddMidCond7
 

@@ -1,8 +1,9 @@
 module
 
-public import Erdos556Lib.OddAttachCertFast
+public import Erdos556Lib.OddAttachCertFastCore
+import Erdos556Lib.CertAttachK8L19_C1
 
-@[expose] public section
+public section
 
 open OddMidAttachFast
 
@@ -21,10 +22,10 @@ private def forb0Lit : Trie := (.node (.node (.node (.node (.node (.node (.leaf 
 
 private theorem forb0Lit_eq : buildForb0 17 1 = forb0Lit := by rfl
 
-def sub_0 : AttachEnum :=
+noncomputable def sub_0 : AttachEnum :=
   (.split 14 (.skipNonCanon false 5) (.split 13 (.skipNonCanon false 14) (.skipNonCanon false 2)))
 
-private theorem sub_0_ok_lit : checkAttachEnum 7 1 4 16 10 40 forb0Lit [] 0 17 32768 1 30715 sub_0 = true := by rfl
+private theorem sub_0_ok_lit : checkAttachEnum 7 1 4 16 10 40 forb0Lit [] 0 17 32768 1 30715 sub_0 = true := by decide +kernel
 
 theorem sub_0_ok : checkAttachEnum 7 1 4 16 10 40 (buildForb0 17 1) [] 0 17 32768 1 30715 sub_0 = true := by rw [forb0Lit_eq]; exact sub_0_ok_lit
 

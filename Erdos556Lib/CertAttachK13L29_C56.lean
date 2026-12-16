@@ -1,6 +1,7 @@
 module
 
-public import Erdos556Lib.OddAttachCertV3
+public import Erdos556Lib.OddAttachCertV3Core
+import Erdos556Lib.CertAttachK13L29_C3
 
 public section
 
@@ -25,13 +26,13 @@ set_option Elab.async false
 
 private def sub_56Trie : Trie := (.node (.node (.node (.node (.node (.node (.leaf 50446576) (.leaf 117555440)) (.node (.leaf 260169920) (.leaf 465695104))) (.node (.node (.leaf 300744451) (.leaf 419331587)) (.node (.leaf 478100487) (.leaf 506960911)))) (.node (.node (.node (.leaf 520351768) (.leaf 251781168)) (.node (.leaf 117555440) (.leaf 58818800))) (.node (.node (.leaf 63111672) (.leaf 31851388)) (.node (.leaf 284952383) (.leaf 410521503))))) (.node (.node (.node (.node (.leaf 472915919) (.leaf 509620704)) (.node (.leaf 264265968) (.leaf 125878384))) (.node (.node (.leaf 50446560) (.leaf 100917488)) (.node (.leaf 201781368) (.leaf 403470396)))) (.node (.node (.node (.leaf 270286623) (.leaf 4071311)) (.node (.leaf 7276486) (.leaf 13075436))) (.node (.node (.leaf 25412088) (.leaf 0)) z1)))) z5)
 
-private lemma sub_56Pin (e : AttachEnum)
+private theorem sub_56Pin (e : AttachEnum)
     (h : checkAttachEnum 13 1 7 22 15 76 sub_56Trie [1576455] 8 8 0 0 536870911 e = true) :
     checkAttachEnum 13 1 7 22 15 76 forb0Lit [] 0 29 1576455 8 0 (.pin (.branch (some sub_56Trie) [] e)) = true := by
   rw [checkAttachEnum.eq_def]
   exact h
 
-private lemma sub_56Join {v chosen cpop avail : ℕ} {yes no : AttachEnum}
+private theorem sub_56Join {v chosen cpop avail : Nat} {yes no : AttachEnum}
     (hno : checkAttachEnum 13 1 7 22 15 76 sub_56Trie [1576455] 8 8 chosen cpop (avail - (1 <<< v)) no = true)
     (hyes : checkAttachEnum 13 1 7 22 15 76 sub_56Trie [1576455] 8 8 (chosen ||| (1 <<< v)) (cpop + 1)
       (bitDiff avail (forbGet sub_56Trie v ||| (1 <<< v))) yes = true)

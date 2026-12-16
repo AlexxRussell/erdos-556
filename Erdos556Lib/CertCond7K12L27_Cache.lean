@@ -1,9 +1,10 @@
 module
 
-public import Erdos556Lib.OddCond7Cert
+public import Erdos556Lib.OddCond7CertCore
 public import Erdos556Lib.CertCond7K12L27_Trie
+import Erdos556Lib.CertCond7K13L29_Cache
 
-@[expose] public section
+public section
 
 open OddMidChord OddMidChordFast OddMidCond7
 
@@ -11,7 +12,7 @@ namespace CertCond7K12L27
 set_option maxHeartbeats 24000000
 set_option maxRecDepth 2000000
 
-private def sExtWitsList : List (List (ℕ × ℕ)) := [
+private def sExtWitsList : List (List (Nat × Nat)) := [
   [],
   [(28,167870986),(29,201392658),(30,234947098),(31,268501538),(32,302055978),(33,335610418),(34,369164858),(35,402719298),(36,436273738),(37,469828178),(38,503382618),(39,536937058),(40,570491498),(41,604045938),(42,637600378),(43,671154818),(44,704709258),(45,738263698),(46,771818138),(47,805372578),(48,838927018),(49,872481458),(50,2147549882)],
   [(271,2920349706),(276,34701362)],
@@ -28,7 +29,7 @@ private def sExtWitsList : List (List (ℕ × ℕ)) := [
   [(112,469867042),(134,2449545938),(138,503421466),(160,2483100362),(164,536975890),(186,2516654786),(190,570530314),(212,2550209210)]
 ]
 
-private def fPureWitsList : List (List (ℕ × ℕ)) := [
+private def fPureWitsList : List (List (Nat × Nat)) := [
   [(2,134251538),(3,167773210),(4,201327650),(5,234882090),(6,268436530),(7,301990970),(8,335545410),(9,369099850),(10,402654290),(11,436208730),(12,469763170),(13,503317610),(14,536872050),(15,570426490),(16,603980930),(17,637535370),(18,671089810),(19,704644250),(20,738198690),(21,771753130),(22,805307570),(23,838862010),(24,872416450),(25,2147484874),(28,167805962),(51,2181039298)],
   [(3,167807002),(26,2181040338),(29,201361426),(52,2214594762),(55,234915850),(78,2248149186)],
   [(30,234916890),(53,2248150226),(56,268471314),(79,2281704650),(82,302025738),(105,2315259074)],
@@ -42,12 +43,16 @@ private def fPureWitsList : List (List (ℕ × ℕ)) := [
   [(246,771795994),(269,2785029330),(272,805350418),(295,2818583754)]
 ]
 
-theorem sExt_sound : SExtSound 12 sExtMasks :=
-  sExtSound_of_list (k := 12) (by omega) (sExtWitsList := sExtWitsList)
-    (by rfl) (by rfl) (by rfl)
+theorem sExt_ok : ∃ ws : List (List (Nat × Nat)),
+    sExtMasks.length = ws.length ∧
+    (List.zipWith (fun i wits => checkSExtOne 12 27 i wits) (List.range ws.length) ws).all id = true ∧
+    ws.map (fun wits => bitMask (wits.map Prod.fst)) = sExtMasks :=
+  ⟨sExtWitsList, rfl, rfl, rfl⟩
 
-theorem fPure_sound : FPureSound 12 fPureMasks :=
-  fPureSound_of_list (k := 12) (by omega) (fPureWitsList := fPureWitsList)
-    (by rfl) (by rfl) (by rfl)
+theorem fPure_ok : ∃ ws : List (List (Nat × Nat)),
+    fPureMasks.length = ws.length ∧
+    (List.zipWith (fun i wits => checkFPureOne 12 27 (i + 1) wits) (List.range ws.length) ws).all id = true ∧
+    ws.map (fun wits => bitMask (wits.map Prod.fst)) = fPureMasks :=
+  ⟨fPureWitsList, rfl, rfl, rfl⟩
 
 end CertCond7K12L27

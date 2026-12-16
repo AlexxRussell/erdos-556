@@ -12,7 +12,7 @@ import tarfile
 base = Path("lean")
 sources = [base / line.split("  ")[1] for line in (base / "SOURCES_SHA256.txt").read_text().splitlines()]
 files = sources + [base / name for name in ["KERNEL_AUDIT_RECEIPT.txt", "SOURCES_SHA256.txt", "verify.py"]]
-files.extend([Path("README.md"), Path("LICENSE-CODE.txt")])
+files.extend([Path("README.md"), Path("LICENSE")])
 archive = Path("erdos-556-lean-v1.0.0.tar.gz")
 with archive.open("xb") as output, gzip.GzipFile(filename="", mode="wb", fileobj=output,
                                                compresslevel=5, mtime=0) as data:

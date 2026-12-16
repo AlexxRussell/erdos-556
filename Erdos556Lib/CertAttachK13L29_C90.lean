@@ -1,6 +1,7 @@
 module
 
-public import Erdos556Lib.OddAttachCertV3
+public import Erdos556Lib.OddAttachCertV3Core
+import Erdos556Lib.CertAttachK12L27_C4
 
 public section
 
@@ -23,7 +24,7 @@ private theorem forb0Lit_eq : buildForb0 29 1 = forb0Lit := by rfl
 
 set_option Elab.async false
 
-private lemma joinPieces {v chosen cpop avail : ℕ} {yes no : AttachEnum}
+private theorem joinPieces {v chosen cpop avail : Nat} {yes no : AttachEnum}
     (hno : checkAttachEnum 13 1 7 22 15 76 forb0Lit [] 0 29 chosen cpop (avail - (1 <<< v)) no = true)
     (hyes : checkAttachEnum 13 1 7 22 15 76 forb0Lit [] 0 29 (chosen ||| (1 <<< v)) (cpop + 1)
       (bitDiff avail (forbGet forb0Lit v ||| (1 <<< v))) yes = true)
@@ -65,13 +66,13 @@ private theorem sub_90NNYYYYY_ok_lit : checkAttachEnum 13 1 7 22 15 76 forb0Lit 
 
 private def sub_90NNYYYYNYYYTrie : Trie := (.node (.node (.node (.node (.node (.node (.leaf 117469432) (.leaf 264368376)) (.node (.leaf 484569312) (.leaf 418643907))) (.node (.node (.leaf 410779523) (.leaf 473956103)) (.node (.leaf 505413135) (.leaf 521010719)))) (.node (.node (.node (.leaf 520155192) (.leaf 264368376)) (.node (.leaf 132247800) (.leaf 15843576))) (.node (.node (.leaf 284919807) (.leaf 410978303)) (.node (.leaf 473829375) (.leaf 505159678))))) (.node (.node (.node (.node (.leaf 255606526) (.leaf 124809336)) (.node (.leaf 14803168) (.leaf 29487344))) (.node (.node (.leaf 58980472) (.leaf 117931068)) (.node (.leaf 235814430) (.leaf 471604750)))) (.node (.node (.node (.leaf 406521731) (.leaf 276006851)) (.node (.leaf 14927847) (.leaf 29484030))) (.node (.node (.leaf 58782204) (.leaf 0)) z1)))) z5)
 
-private lemma sub_90NNYYYYNYYYPin (e : AttachEnum)
+private theorem sub_90NNYYYYNYYYPin (e : AttachEnum)
     (h : checkAttachEnum 13 1 7 22 15 76 sub_90NNYYYYNYYYTrie [397063] 9 9 0 0 536870911 e = true) :
     checkAttachEnum 13 1 7 22 15 76 forb0Lit [] 0 29 397063 9 0 (.pin (.branch (some sub_90NNYYYYNYYYTrie) [] e)) = true := by
   rw [checkAttachEnum.eq_def]
   exact h
 
-private lemma sub_90NNYYYYNYYYJoin {v chosen cpop avail : ℕ} {yes no : AttachEnum}
+private theorem sub_90NNYYYYNYYYJoin {v chosen cpop avail : Nat} {yes no : AttachEnum}
     (hno : checkAttachEnum 13 1 7 22 15 76 sub_90NNYYYYNYYYTrie [397063] 9 9 chosen cpop (avail - (1 <<< v)) no = true)
     (hyes : checkAttachEnum 13 1 7 22 15 76 sub_90NNYYYYNYYYTrie [397063] 9 9 (chosen ||| (1 <<< v)) (cpop + 1)
       (bitDiff avail (forbGet sub_90NNYYYYNYYYTrie v ||| (1 <<< v))) yes = true)
@@ -385,13 +386,13 @@ private theorem sub_90NNYYYNY_ok_lit : checkAttachEnum 13 1 7 22 15 76 forb0Lit 
 
 private def sub_90NNYYYNNYYYYTrie : Trie := (.node (.node (.node (.node (.node (.node (.leaf 117502448) (.leaf 130150896)) (.node (.leaf 266465776) (.leaf 418509248))) (.node (.node (.leaf 284950407) (.leaf 411041543)) (.node (.leaf 473955855) (.leaf 505281567)))) (.node (.node (.node (.leaf 520944703) (.leaf 520122480)) (.node (.leaf 264368624) (.leaf 14795248))) (.node (.node (.leaf 284395519) (.leaf 410978303)) (.node (.leaf 473829375) (.leaf 505159167))))) (.node (.node (.node (.node (.leaf 524041470) (.leaf 259027056)) (.node (.leaf 14803424) (.leaf 29483504))) (.node (.node (.leaf 58978552) (.leaf 117930108)) (.node (.leaf 235813950) (.leaf 471604254)))) (.node (.node (.node (.leaf 406521607) (.leaf 276006791)) (.node (.leaf 14927815) (.leaf 29616108))) (.node (.node (.leaf 58848248) (.leaf 0)) z1)))) z5)
 
-private lemma sub_90NNYYYNNYYYYPin (e : AttachEnum)
+private theorem sub_90NNYYYNNYYYYPin (e : AttachEnum)
     (h : checkAttachEnum 13 1 7 22 15 76 sub_90NNYYYNNYYYYTrie [396815] 9 9 0 0 536870911 e = true) :
     checkAttachEnum 13 1 7 22 15 76 forb0Lit [] 0 29 396815 9 0 (.pin (.branch (some sub_90NNYYYNNYYYYTrie) [] e)) = true := by
   rw [checkAttachEnum.eq_def]
   exact h
 
-private lemma sub_90NNYYYNNYYYYJoin {v chosen cpop avail : ℕ} {yes no : AttachEnum}
+private theorem sub_90NNYYYNNYYYYJoin {v chosen cpop avail : Nat} {yes no : AttachEnum}
     (hno : checkAttachEnum 13 1 7 22 15 76 sub_90NNYYYNNYYYYTrie [396815] 9 9 chosen cpop (avail - (1 <<< v)) no = true)
     (hyes : checkAttachEnum 13 1 7 22 15 76 sub_90NNYYYNNYYYYTrie [396815] 9 9 (chosen ||| (1 <<< v)) (cpop + 1)
       (bitDiff avail (forbGet sub_90NNYYYNNYYYYTrie v ||| (1 <<< v))) yes = true)
@@ -657,13 +658,13 @@ private theorem sub_90NNYYYNNYY_ok_lit : checkAttachEnum 13 1 7 22 15 76 forb0Li
 
 private def sub_90NNYYYNNYNYYTrie : Trie := (.node (.node (.node (.node (.node (.node (.leaf 117502448) (.leaf 113369568)) (.node (.leaf 266465776) (.leaf 410055104))) (.node (.node (.leaf 284950405) (.leaf 411041543)) (.node (.leaf 473955855) (.leaf 505019423)))) (.node (.node (.node (.leaf 520944703) (.leaf 520122480)) (.node (.leaf 197259760) (.leaf 14795248))) (.node (.node (.leaf 284395517) (.leaf 410978303)) (.node (.leaf 473829375) (.leaf 505159167))))) (.node (.node (.node (.node (.leaf 524041462) (.leaf 191918192)) (.node (.leaf 14803296) (.leaf 29483504))) (.node (.node (.leaf 58978552) (.leaf 117930108)) (.node (.leaf 235813950) (.leaf 471604246)))) (.node (.node (.node (.leaf 406521605) (.leaf 276006791)) (.node (.leaf 14795719) (.leaf 29616108))) (.node (.node (.leaf 58848248) (.leaf 0)) z1)))) z5)
 
-private lemma sub_90NNYYYNNYNYYPin (e : AttachEnum)
+private theorem sub_90NNYYYNNYNYYPin (e : AttachEnum)
     (h : checkAttachEnum 13 1 7 22 15 76 sub_90NNYYYNNYNYYTrie [396811] 8 8 0 0 536870911 e = true) :
     checkAttachEnum 13 1 7 22 15 76 forb0Lit [] 0 29 396811 8 0 (.pin (.branch (some sub_90NNYYYNNYNYYTrie) [] e)) = true := by
   rw [checkAttachEnum.eq_def]
   exact h
 
-private lemma sub_90NNYYYNNYNYYJoin {v chosen cpop avail : ℕ} {yes no : AttachEnum}
+private theorem sub_90NNYYYNNYNYYJoin {v chosen cpop avail : Nat} {yes no : AttachEnum}
     (hno : checkAttachEnum 13 1 7 22 15 76 sub_90NNYYYNNYNYYTrie [396811] 8 8 chosen cpop (avail - (1 <<< v)) no = true)
     (hyes : checkAttachEnum 13 1 7 22 15 76 sub_90NNYYYNNYNYYTrie [396811] 8 8 (chosen ||| (1 <<< v)) (cpop + 1)
       (bitDiff avail (forbGet sub_90NNYYYNNYNYYTrie v ||| (1 <<< v))) yes = true)
@@ -936,13 +937,13 @@ private theorem sub_90NNYYYNNY_ok_lit : checkAttachEnum 13 1 7 22 15 76 forb0Lit
 
 private def sub_90NNYYYNNNYYYTrie : Trie := (.node (.node (.node (.node (.node (.node (.leaf 50360560) (.leaf 130150640)) (.node (.leaf 216129728) (.leaf 418509184))) (.node (.node (.leaf 276561667) (.leaf 406846979)) (.node (.leaf 471858183) (.leaf 504232975)))) (.node (.node (.node (.leaf 520155160) (.leaf 251686960)) (.node (.leaf 130150640) (.leaf 14778608))) (.node (.node (.leaf 284362747) (.leaf 410912767)) (.node (.leaf 473696255) (.leaf 505155070))))) (.node (.node (.node (.node (.leaf 255597822) (.leaf 123744368)) (.node (.leaf 12706016) (.leaf 25288944))) (.node (.node (.leaf 50458744) (.leaf 100890684)) (.node (.leaf 201735198) (.leaf 403446798)))) (.node (.node (.node (.leaf 270206723) (.leaf 3377027)) (.node (.leaf 6539206) (.leaf 12706796))) (.node (.node (.leaf 25227768) (.leaf 0)) z1)))) z5)
 
-private lemma sub_90NNYYYNNNYYYPin (e : AttachEnum)
+private theorem sub_90NNYYYNNNYYYPin (e : AttachEnum)
     (h : checkAttachEnum 13 1 7 22 15 76 sub_90NNYYYNNNYYYTrie [396807] 8 8 0 0 536870911 e = true) :
     checkAttachEnum 13 1 7 22 15 76 forb0Lit [] 0 29 396807 8 0 (.pin (.branch (some sub_90NNYYYNNNYYYTrie) [] e)) = true := by
   rw [checkAttachEnum.eq_def]
   exact h
 
-private lemma sub_90NNYYYNNNYYYJoin {v chosen cpop avail : ℕ} {yes no : AttachEnum}
+private theorem sub_90NNYYYNNNYYYJoin {v chosen cpop avail : Nat} {yes no : AttachEnum}
     (hno : checkAttachEnum 13 1 7 22 15 76 sub_90NNYYYNNNYYYTrie [396807] 8 8 chosen cpop (avail - (1 <<< v)) no = true)
     (hyes : checkAttachEnum 13 1 7 22 15 76 sub_90NNYYYNNNYYYTrie [396807] 8 8 (chosen ||| (1 <<< v)) (cpop + 1)
       (bitDiff avail (forbGet sub_90NNYYYNNNYYYTrie v ||| (1 <<< v))) yes = true)
@@ -1335,13 +1336,13 @@ private theorem sub_90NNYYNYNY_ok_lit : checkAttachEnum 13 1 7 22 15 76 forb0Lit
 
 private def sub_90NNYYNYNNYYYTrie : Trie := (.node (.node (.node (.node (.node (.node (.leaf 117469432) (.leaf 264351992)) (.node (.leaf 484569312) (.leaf 418643907))) (.node (.node (.leaf 410648451) (.leaf 473956103)) (.node (.leaf 505413135) (.leaf 521009695)))) (.node (.node (.node (.leaf 503377976) (.leaf 264368376)) (.node (.leaf 123793528) (.leaf 15843576))) (.node (.node (.leaf 284919807) (.leaf 410978303)) (.node (.leaf 473829373) (.leaf 505159678))))) (.node (.node (.node (.node (.leaf 255605502) (.leaf 124809320)) (.node (.leaf 14803168) (.leaf 29487344))) (.node (.node (.leaf 58980472) (.leaf 117931068)) (.node (.leaf 235814430) (.leaf 471603726)))) (.node (.node (.node (.leaf 406521475) (.leaf 276006851)) (.node (.leaf 14927847) (.leaf 29484030))) (.node (.node (.leaf 58782204) (.leaf 0)) z1)))) z5)
 
-private lemma sub_90NNYYNYNNYYYPin (e : AttachEnum)
+private theorem sub_90NNYYNYNNYYYPin (e : AttachEnum)
     (h : checkAttachEnum 13 1 7 22 15 76 sub_90NNYYNYNNYYYTrie [396551] 8 8 0 0 536870911 e = true) :
     checkAttachEnum 13 1 7 22 15 76 forb0Lit [] 0 29 396551 8 0 (.pin (.branch (some sub_90NNYYNYNNYYYTrie) [] e)) = true := by
   rw [checkAttachEnum.eq_def]
   exact h
 
-private lemma sub_90NNYYNYNNYYYJoin {v chosen cpop avail : ℕ} {yes no : AttachEnum}
+private theorem sub_90NNYYNYNNYYYJoin {v chosen cpop avail : Nat} {yes no : AttachEnum}
     (hno : checkAttachEnum 13 1 7 22 15 76 sub_90NNYYNYNNYYYTrie [396551] 8 8 chosen cpop (avail - (1 <<< v)) no = true)
     (hyes : checkAttachEnum 13 1 7 22 15 76 sub_90NNYYNYNNYYYTrie [396551] 8 8 (chosen ||| (1 <<< v)) (cpop + 1)
       (bitDiff avail (forbGet sub_90NNYYNYNNYYYTrie v ||| (1 <<< v))) yes = true)
@@ -1655,13 +1656,13 @@ private theorem sub_90NNYYNNNY_ok_lit : checkAttachEnum 13 1 7 22 15 76 forb0Lit
 
 private def sub_90NNYYNNNNYYYYTrie : Trie := (.node (.node (.node (.node (.node (.node (.leaf 117502448) (.leaf 130150880)) (.node (.leaf 266465760) (.leaf 418505152))) (.node (.node (.leaf 284816257) (.leaf 276823815)) (.node (.leaf 406846991) (.leaf 471727135)))) (.node (.node (.node (.leaf 504166463) (.leaf 520122480)) (.node (.leaf 251719904) (.leaf 12698080))) (.node (.node (.leaf 283346935) (.leaf 410454015)) (.node (.leaf 473829375) (.leaf 505159167))))) (.node (.node (.node (.node (.leaf 524040446) (.leaf 259027040)) (.node (.leaf 14803424) (.leaf 29475312))) (.node (.node (.leaf 58974456) (.leaf 117928060)) (.node (.leaf 235812926) (.leaf 471603230)))) (.node (.node (.node (.leaf 406521351) (.leaf 276006663)) (.node (.leaf 14927751) (.leaf 29616076))) (.node (.node (.leaf 58848248) (.leaf 0)) z1)))) z5)
 
-private lemma sub_90NNYYNNNNYYYYPin (e : AttachEnum)
+private theorem sub_90NNYYNNNNYYYYPin (e : AttachEnum)
     (h : checkAttachEnum 13 1 7 22 15 76 sub_90NNYYNNNNYYYYTrie [396303] 8 8 0 0 536870911 e = true) :
     checkAttachEnum 13 1 7 22 15 76 forb0Lit [] 0 29 396303 8 0 (.pin (.branch (some sub_90NNYYNNNNYYYYTrie) [] e)) = true := by
   rw [checkAttachEnum.eq_def]
   exact h
 
-private lemma sub_90NNYYNNNNYYYYJoin {v chosen cpop avail : ℕ} {yes no : AttachEnum}
+private theorem sub_90NNYYNNNNYYYYJoin {v chosen cpop avail : Nat} {yes no : AttachEnum}
     (hno : checkAttachEnum 13 1 7 22 15 76 sub_90NNYYNNNNYYYYTrie [396303] 8 8 chosen cpop (avail - (1 <<< v)) no = true)
     (hyes : checkAttachEnum 13 1 7 22 15 76 sub_90NNYYNNNNYYYYTrie [396303] 8 8 (chosen ||| (1 <<< v)) (cpop + 1)
       (bitDiff avail (forbGet sub_90NNYYNNNNYYYYTrie v ||| (1 <<< v))) yes = true)
@@ -1989,13 +1990,13 @@ private theorem sub_90NNYNYYNY_ok_lit : checkAttachEnum 13 1 7 22 15 76 forb0Lit
 
 private def sub_90NNYNYYNNYYYTrie : Trie := (.node (.node (.node (.node (.node (.node (.leaf 117469432) (.leaf 264335608)) (.node (.leaf 484569312) (.leaf 418643395))) (.node (.node (.leaf 410779523) (.leaf 473825031)) (.node (.leaf 505413135) (.leaf 521010719)))) (.node (.node (.node (.leaf 520155192) (.leaf 247554288)) (.node (.leaf 132247800) (.leaf 7454968))) (.node (.node (.leaf 284919295) (.leaf 410978303)) (.node (.leaf 473829375) (.leaf 505159164))))) (.node (.node (.node (.node (.leaf 255606526) (.leaf 124809304)) (.node (.leaf 14803168) (.leaf 29487344))) (.node (.node (.leaf 58980472) (.leaf 117931068)) (.node (.leaf 235814430) (.leaf 471602702)))) (.node (.node (.node (.leaf 406521219) (.leaf 276006851)) (.node (.leaf 14927847) (.leaf 29484030))) (.node (.node (.leaf 58782204) (.leaf 0)) z1)))) z5)
 
-private lemma sub_90NNYNYYNNYYYPin (e : AttachEnum)
+private theorem sub_90NNYNYYNNYYYPin (e : AttachEnum)
     (h : checkAttachEnum 13 1 7 22 15 76 sub_90NNYNYYNNYYYTrie [396039] 8 8 0 0 536870911 e = true) :
     checkAttachEnum 13 1 7 22 15 76 forb0Lit [] 0 29 396039 8 0 (.pin (.branch (some sub_90NNYNYYNNYYYTrie) [] e)) = true := by
   rw [checkAttachEnum.eq_def]
   exact h
 
-private lemma sub_90NNYNYYNNYYYJoin {v chosen cpop avail : ℕ} {yes no : AttachEnum}
+private theorem sub_90NNYNYYNNYYYJoin {v chosen cpop avail : Nat} {yes no : AttachEnum}
     (hno : checkAttachEnum 13 1 7 22 15 76 sub_90NNYNYYNNYYYTrie [396039] 8 8 chosen cpop (avail - (1 <<< v)) no = true)
     (hyes : checkAttachEnum 13 1 7 22 15 76 sub_90NNYNYYNNYYYTrie [396039] 8 8 (chosen ||| (1 <<< v)) (cpop + 1)
       (bitDiff avail (forbGet sub_90NNYNYYNNYYYTrie v ||| (1 <<< v))) yes = true)
@@ -2309,13 +2310,13 @@ private theorem sub_90NNYNYNNY_ok_lit : checkAttachEnum 13 1 7 22 15 76 forb0Lit
 
 private def sub_90NNYNYNNNYYYYTrie : Trie := (.node (.node (.node (.node (.node (.node (.leaf 117502448) (.leaf 130118128)) (.node (.leaf 266465744) (.leaf 418509248))) (.node (.node (.leaf 284950407) (.leaf 410910467)) (.node (.leaf 473955855) (.leaf 505281567)))) (.node (.node (.node (.leaf 520944703) (.leaf 503345264)) (.node (.leaf 264368624) (.leaf 6406640))) (.node (.node (.leaf 284395519) (.leaf 410978303)) (.node (.leaf 473829375) (.leaf 505159165))))) (.node (.node (.node (.node (.leaf 524041470) (.leaf 259027024)) (.node (.leaf 14803424) (.leaf 29483504))) (.node (.node (.leaf 58978552) (.leaf 117930108)) (.node (.leaf 235813950) (.leaf 471602206)))) (.node (.node (.node (.leaf 406521095) (.leaf 276006791)) (.node (.leaf 14927815) (.leaf 29616108))) (.node (.node (.leaf 58848248) (.leaf 0)) z1)))) z5)
 
-private lemma sub_90NNYNYNNNYYYYPin (e : AttachEnum)
+private theorem sub_90NNYNYNNNYYYYPin (e : AttachEnum)
     (h : checkAttachEnum 13 1 7 22 15 76 sub_90NNYNYNNNYYYYTrie [395791] 8 8 0 0 536870911 e = true) :
     checkAttachEnum 13 1 7 22 15 76 forb0Lit [] 0 29 395791 8 0 (.pin (.branch (some sub_90NNYNYNNNYYYYTrie) [] e)) = true := by
   rw [checkAttachEnum.eq_def]
   exact h
 
-private lemma sub_90NNYNYNNNYYYYJoin {v chosen cpop avail : ℕ} {yes no : AttachEnum}
+private theorem sub_90NNYNYNNNYYYYJoin {v chosen cpop avail : Nat} {yes no : AttachEnum}
     (hno : checkAttachEnum 13 1 7 22 15 76 sub_90NNYNYNNNYYYYTrie [395791] 8 8 chosen cpop (avail - (1 <<< v)) no = true)
     (hyes : checkAttachEnum 13 1 7 22 15 76 sub_90NNYNYNNNYYYYTrie [395791] 8 8 (chosen ||| (1 <<< v)) (cpop + 1)
       (bitDiff avail (forbGet sub_90NNYNYNNNYYYYTrie v ||| (1 <<< v))) yes = true)
@@ -2650,13 +2651,13 @@ private theorem sub_90NNNYYYYY_ok_lit : checkAttachEnum 13 1 7 22 15 76 forb0Lit
 
 private def sub_90NNNYYYYNYYTrie : Trie := (.node (.node (.node (.node (.node (.node (.leaf 117452860) (.leaf 247525488)) (.node (.leaf 484703201) (.leaf 410255297))) (.node (.node (.leaf 473694083) (.leaf 505413383)) (.node (.leaf 521010958) (.leaf 251721756)))) (.node (.node (.node (.leaf 130084988) (.leaf 65073276)) (.node (.leaf 15786104) (.leaf 16367868))) (.node (.node (.leaf 276792319) (.leaf 406783999)) (.node (.leaf 471732222) (.leaf 236724222))))) (.node (.node (.node (.node (.leaf 121124988) (.leaf 57700412)) (.node (.leaf 14741600) (.leaf 29489264))) (.node (.node (.leaf 58981432) (.leaf 117915164)) (.node (.leaf 235806478) (.leaf 471600902)))) (.node (.node (.node (.leaf 406520769) (.leaf 276005859)) (.node (.leaf 14795255) (.leaf 29417726))) (.node (.node (.leaf 58749052) (.leaf 0)) z1)))) z5)
 
-private lemma sub_90NNNYYYYNYYPin (e : AttachEnum)
+private theorem sub_90NNNYYYYNYYPin (e : AttachEnum)
     (h : checkAttachEnum 13 1 7 22 15 76 sub_90NNNYYYYNYYTrie [395139] 8 8 0 0 536870911 e = true) :
     checkAttachEnum 13 1 7 22 15 76 forb0Lit [] 0 29 395139 8 0 (.pin (.branch (some sub_90NNNYYYYNYYTrie) [] e)) = true := by
   rw [checkAttachEnum.eq_def]
   exact h
 
-private lemma sub_90NNNYYYYNYYJoin {v chosen cpop avail : ℕ} {yes no : AttachEnum}
+private theorem sub_90NNNYYYYNYYJoin {v chosen cpop avail : Nat} {yes no : AttachEnum}
     (hno : checkAttachEnum 13 1 7 22 15 76 sub_90NNNYYYYNYYTrie [395139] 8 8 chosen cpop (avail - (1 <<< v)) no = true)
     (hyes : checkAttachEnum 13 1 7 22 15 76 sub_90NNNYYYYNYYTrie [395139] 8 8 (chosen ||| (1 <<< v)) (cpop + 1)
       (bitDiff avail (forbGet sub_90NNNYYYYNYYTrie v ||| (1 <<< v))) yes = true)
@@ -2958,13 +2959,13 @@ private theorem sub_90NNNYYYNY_ok_lit : checkAttachEnum 13 1 7 22 15 76 forb0Lit
 
 private def sub_90NNNYYYNNYYYTrie : Trie := (.node (.node (.node (.node (.node (.node (.leaf 50360440) (.leaf 130085112)) (.node (.leaf 216068288) (.leaf 418642819))) (.node (.node (.leaf 410779395) (.leaf 473955843)) (.node (.leaf 505282055) (.leaf 520945166)))) (.node (.node (.node (.leaf 251686936) (.leaf 130085112)) (.node (.leaf 14729456) (.leaf 15827192))) (.node (.node (.leaf 276497407) (.leaf 406717439)) (.node (.leaf 471599103) (.leaf 505155326))))) (.node (.node (.node (.node (.leaf 254810232) (.leaf 123744312)) (.node (.leaf 12640480) (.leaf 25227504))) (.node (.node (.leaf 50460792) (.leaf 100875324)) (.node (.leaf 201727518) (.leaf 403443214)))) (.node (.node (.node (.leaf 270205827) (.leaf 3376067)) (.node (.leaf 6538214) (.leaf 12706300))) (.node (.node (.leaf 25227512) (.leaf 0)) z1)))) z5)
 
-private lemma sub_90NNNYYYNNYYYPin (e : AttachEnum)
+private theorem sub_90NNNYYYNNYYYPin (e : AttachEnum)
     (h : checkAttachEnum 13 1 7 22 15 76 sub_90NNNYYYNNYYYTrie [395015] 8 8 0 0 536870911 e = true) :
     checkAttachEnum 13 1 7 22 15 76 forb0Lit [] 0 29 395015 8 0 (.pin (.branch (some sub_90NNNYYYNNYYYTrie) [] e)) = true := by
   rw [checkAttachEnum.eq_def]
   exact h
 
-private lemma sub_90NNNYYYNNYYYJoin {v chosen cpop avail : ℕ} {yes no : AttachEnum}
+private theorem sub_90NNNYYYNNYYYJoin {v chosen cpop avail : Nat} {yes no : AttachEnum}
     (hno : checkAttachEnum 13 1 7 22 15 76 sub_90NNNYYYNNYYYTrie [395015] 8 8 chosen cpop (avail - (1 <<< v)) no = true)
     (hyes : checkAttachEnum 13 1 7 22 15 76 sub_90NNNYYYNNYYYTrie [395015] 8 8 (chosen ||| (1 <<< v)) (cpop + 1)
       (bitDiff avail (forbGet sub_90NNNYYYNNYYYTrie v ||| (1 <<< v))) yes = true)
@@ -3398,13 +3399,13 @@ private theorem sub_90NNNYYNNY_ok_lit : checkAttachEnum 13 1 7 22 15 76 forb0Lit
 
 private def sub_90NNNYYNNNYYYYTrie : Trie := (.node (.node (.node (.node (.node (.node (.leaf 117502192) (.leaf 130085360)) (.node (.leaf 266400240) (.leaf 418443712))) (.node (.node (.leaf 284949383) (.leaf 411041543)) (.node (.leaf 473824783) (.leaf 505216031)))) (.node (.node (.node (.leaf 520911934) (.leaf 251687024)) (.node (.leaf 12640736) (.leaf 14795248))) (.node (.node (.leaf 276005887) (.leaf 406783999)) (.node (.leaf 471732223) (.leaf 505158911))))) (.node (.node (.node (.node (.leaf 523778160) (.leaf 259026992)) (.node (.leaf 14737888) (.leaf 29483504))) (.node (.node (.leaf 58978552) (.leaf 117913724)) (.node (.leaf 235805758) (.leaf 471600158)))) (.node (.node (.node (.leaf 406520583) (.leaf 276005767)) (.node (.leaf 14926791) (.leaf 29615084))) (.node (.node (.leaf 58847736) (.leaf 0)) z1)))) z5)
 
-private lemma sub_90NNNYYNNNYYYYPin (e : AttachEnum)
+private theorem sub_90NNNYYNNNYYYYPin (e : AttachEnum)
     (h : checkAttachEnum 13 1 7 22 15 76 sub_90NNNYYNNNYYYYTrie [394767] 8 8 0 0 536870911 e = true) :
     checkAttachEnum 13 1 7 22 15 76 forb0Lit [] 0 29 394767 8 0 (.pin (.branch (some sub_90NNNYYNNNYYYYTrie) [] e)) = true := by
   rw [checkAttachEnum.eq_def]
   exact h
 
-private lemma sub_90NNNYYNNNYYYYJoin {v chosen cpop avail : ℕ} {yes no : AttachEnum}
+private theorem sub_90NNNYYNNNYYYYJoin {v chosen cpop avail : Nat} {yes no : AttachEnum}
     (hno : checkAttachEnum 13 1 7 22 15 76 sub_90NNNYYNNNYYYYTrie [394767] 8 8 chosen cpop (avail - (1 <<< v)) no = true)
     (hyes : checkAttachEnum 13 1 7 22 15 76 sub_90NNNYYNNNYYYYTrie [394767] 8 8 (chosen ||| (1 <<< v)) (cpop + 1)
       (bitDiff avail (forbGet sub_90NNNYYNNNYYYYTrie v ||| (1 <<< v))) yes = true)

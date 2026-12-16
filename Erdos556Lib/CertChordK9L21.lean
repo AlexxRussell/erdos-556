@@ -16,7 +16,7 @@ open OddMidChord OddMidChordFast
 set_option maxHeartbeats 24000000
 set_option maxRecDepth 2000000
 
-def chordK9L21_certs : List FastClassCert := [
+noncomputable def chordK9L21_certs : List FastClassCert := [
   chordK9L21_c2, chordK9L21_c3, chordK9L21_c4, chordK9L21_c5, chordK9L21_c6, chordK9L21_c7, chordK9L21_c8
 ]
 

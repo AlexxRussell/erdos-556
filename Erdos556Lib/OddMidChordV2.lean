@@ -2,6 +2,7 @@ module
 
 public import Erdos556Lib.OddCond7Cert
 public import Erdos556Lib.OddAttachCertV3
+public import Erdos556Lib.OddMidChordV2Core
 
 @[expose] public section
 
@@ -20,96 +21,6 @@ namespace OddMidChordV2
 set_option maxHeartbeats 4000000
 set_option linter.unusedSectionVars false
 
-/-- Arguments below ℓ² identify the two selected starts of a cache lookup.
-Larger arguments are packed cycle witnesses. -/
-def checkDeletion (k ℓ t s0 : ℕ) (tr : CTrie) (sel : List ℕ) (u w : ℕ) : Bool :=
-  if w < ℓ * ℓ then
-    let a := w / ℓ
-    let b := w % ℓ
-    let c := shiftCid ℓ (chordId ℓ t u) a
-    sel.contains a && (s0.testBit c ||
-      (sel.contains b && (ctrieGet tr (shiftCid ℓ (chordId ℓ t b) a)).testBit c))
-  else checkChordWit k ℓ (chordId ℓ t u :: sel.map (chordId ℓ t)) w
-
-def rowMask (ℓ s0 : ℕ) (tr : CTrie) (a : ℕ) : List ℕ → ℕ
-  | [] => s0
-  | c :: cs => ctrieGet tr (shiftCid ℓ c a) ||| rowMask ℓ s0 tr a cs
-
-def excluded (ℓ rows s0 : ℕ) (tr : CTrie) (active : List ℕ) : List ℕ → ℕ
-  | [] => 0
-  | a :: rest =>
-    rotateRows ℓ rows a (rowMask ℓ s0 tr a active) ||| excluded ℓ rows s0 tr active rest
-
-def checkExt (k ℓ H : ℕ) (tr : CTrie) (anchors active : List ℕ) :
-    ℕ → FastExtTree → Bool
-  | seen, .filter blocked _ rest =>
-    blocked.all (fun p => checkChordWit k ℓ (p.1 :: active) p.2) &&
-    checkExt k ℓ H tr anchors active (seen ||| bitMask (blocked.map Prod.fst)) rest
-  | seen, .colorLeaf groups =>
-    decide (active.length + groups.length ≤ H) &&
-    groups.all (fun g => checkFastGroup k ℓ tr anchors active g) &&
-    let full := (1 <<< ((k - 1) * ℓ)) - 1
-    ((seen ||| fastGroupsMask groups) &&& full) == full
-  | _, _ => false
-
-def checkTree (k ℓ H q t : ℕ) (s0Mask : ℕ) (f0Trie : CTrie)
-    (sel rem : List ℕ) : FastAnchorTree → Bool
-  | .autoFilter _ _ => false
-  | .aFilter blocked remLit rest =>
-    blocked.all (fun p => checkDeletion k ℓ t s0Mask f0Trie sel p.1 p.2) &&
-    let mask := bitMask (blocked.map Prod.fst)
-    ((rem.filter fun u => !mask.testBit u) == remLit) &&
-    checkTree k ℓ H q t s0Mask f0Trie sel remLit rest
-  | .nonCanon refl e =>
-    decide (sel.length = q) && decide (e < ℓ) &&
-    listLt (dihedralMap ℓ refl e sel) (sortNat sel)
-  | .exclude actLit ext =>
-    decide (sel.length = q) &&
-    (sel.map (chordId ℓ t) == actLit) &&
-    checkExt k ℓ H f0Trie sel actLit
-      (bitMask actLit ||| excluded ℓ (k - 1) s0Mask f0Trie actLit sel) ext
-  | .split take skip =>
-    match rem with
-    | [] => false
-    | u :: rem' =>
-      checkTree k ℓ H q t s0Mask f0Trie (u :: sel) rem' take &&
-      checkTree k ℓ H q t s0Mask f0Trie sel rem' skip
-  | .impossible =>
-    decide (sel.length + rem.length < q)
-
-def checkClass (k ℓ H q t : ℕ) (cert : FastClassCert) : Bool :=
-  checkCache k ℓ t cert.s0Wits cert.f0Entries &&
-  let s0Mask := bitMask (cert.s0Wits.map Prod.fst)
-  let f0Trie := buildCTrie cert.f0Entries
-  let rem0 := (List.range (ℓ - 1)).map (· + 1)
-  checkTree k ℓ H q t s0Mask f0Trie [0] rem0 cert.tree
-
-def checkAll (k m H q : ℕ) (omitFour : Bool) (certs : List FastClassCert) : Bool :=
-  let ℓ := 2 * k + 1 + 2 * m
-  let tMin := if omitFour then 3 else 2
-  let quotaOk :=
-    if omitFour then decide (2 + 2 * ℓ / (m + 3) + (q - 1) * (k - 3) ≤ H)
-    else decide (2 + (q - 1) * (k - 2) ≤ H)
-  decide (1 ≤ q) && quotaOk &&
-  decide (certs.length = k - tMin) &&
-  (List.zipWith (fun idx cert => checkClass k ℓ H q (tMin + idx) cert)
-    (List.range certs.length) certs).all id
-
-/-- Materialize `s0Mask`, `f0Trie`, and `rem0` ONCE as literal normal forms so `checkTree`
-never re-evaluates `buildCTrie` or `List.range` under call-by-name kernel reduction! -/
-theorem checkClass_of_parts {k ℓ H q t : ℕ} {cert : FastClassCert}
-    {s0MaskLit : ℕ} {f0TrieLit : CTrie} {rem0Lit : List ℕ}
-    (hcache : checkCache k ℓ t cert.s0Wits cert.f0Entries = true)
-    (hs0 : bitMask (cert.s0Wits.map Prod.fst) = s0MaskLit)
-    (hf0 : buildCTrie cert.f0Entries = f0TrieLit)
-    (hrem0 : (List.range (ℓ - 1)).map (· + 1) = rem0Lit)
-    (htree : checkTree k ℓ H q t s0MaskLit f0TrieLit [0] rem0Lit cert.tree = true) :
-    checkClass k ℓ H q t cert = true := by
-  unfold checkClass
-  dsimp only
-  rw [hcache, hs0, hf0, hrem0, htree]
-  rfl
-
 /-- Combine independently-verified per-class certificates in `O(k)` kernel time with zero re-evaluation. -/
 theorem checkAll_of_all {k m H q : ℕ} {omitFour : Bool} {certs : List FastClassCert}
     (hhead : (decide (1 ≤ q) &&
@@ -127,23 +38,6 @@ theorem checkAll_of_all {k m H q : ℕ} {omitFour : Bool} {certs : List FastClas
   simp only [List.length_zipWith, List.length_range, min_self] at hi
   simp only [List.getElem_zipWith, List.getElem_range, id_eq]
   exact hall i hi
-
-/-- Factor a binary split without reducing the checks of its children. -/
-theorem joinSplit {k ℓ H q t s0 : ℕ} {tr : CTrie} {sel rem : List ℕ} {u : ℕ}
-    {yes no : FastAnchorTree}
-    (hy : checkTree k ℓ H q t s0 tr (u :: sel) rem yes = true)
-    (hn : checkTree k ℓ H q t s0 tr sel rem no = true) :
-    checkTree k ℓ H q t s0 tr sel (u :: rem) (.split yes no) = true := by
-  simp only [checkTree, hy, hn, Bool.and_self]
-
-theorem joinFilter {k ℓ H q t s0 : ℕ} {tr : CTrie} {sel rem lit : List ℕ}
-    {rest : FastAnchorTree} {bs : List (ℕ × ℕ)}
-    (h : (bs.all (fun p => checkDeletion k ℓ t s0 tr sel p.1 p.2) &&
-      ((rem.filter fun u => !(bitMask (bs.map Prod.fst)).testBit u) == lit)) = true)
-    (hr : checkTree k ℓ H q t s0 tr sel lit rest = true) :
-    checkTree k ℓ H q t s0 tr sel rem (.aFilter bs lit rest) = true := by
-  simp only [checkTree, Bool.and_eq_true] at h ⊢
-  exact ⟨h.1,h.2,hr⟩
 
 -- The lookup and group lemmas are private in the peer module. Establish
 -- their local forms against its public definitions.

@@ -1,6 +1,7 @@
 module
 
-public import Erdos556Lib.OddCond7Cert
+public import Erdos556Lib.OddCond7CertCore
+import Erdos556Lib.CertChordK9L21_T5
 
 @[expose] public section
 
@@ -8,7 +9,7 @@ open OddMidChordFast OddMidCond7
 
 namespace CertCond7K12L27
 
-def sExtMasks : List ℕ := [
+def sExtMasks : List Nat := [
   0,
   2251799545249792,
   125211080944236444024105943213234617029686378298282430080683221721452815257366953984,
@@ -25,7 +26,7 @@ def sExtMasks : List ℕ := [
   6582019896639997476235159476680979300016274395735234800150118400
 ]
 
-def fPureMasks : List ℕ := [
+def fPureMasks : List Nat := [
   2251800149229564,
   302231495436054543990792,
   40564824647469610178520155160576,

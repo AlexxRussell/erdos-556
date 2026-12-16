@@ -1,8 +1,9 @@
 module
 
-public import Erdos556Lib.OddAttachCertV3
+public import Erdos556Lib.OddAttachCertV3Core
+import Erdos556Lib.CertAttachK12L27_C0
 
-@[expose] public section
+public section
 
 open OddMidAttachV3
 

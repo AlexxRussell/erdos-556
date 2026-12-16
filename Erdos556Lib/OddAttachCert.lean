@@ -3,6 +3,7 @@ module
 public import Mathlib
 public import Erdos556Lib.OddLocalMath
 public import Erdos556Lib.OddArcWitness
+public import Erdos556Lib.OddAttachCertCore
 
 @[expose] public section
 
@@ -26,32 +27,6 @@ open SimpleGraph Finset OddMidLocal OddMidWitness
 namespace OddMidAttach
 set_option maxHeartbeats 4000000
 set_option linter.unusedSectionVars false
-
-/-! ## 1. Bitmask & Witness Primitives -/
-
-/-- Unpack a compact `Nat`-encoded `List ArcSeg` (low 3 bits = count, 16 bits per segment). -/
-def unpackArcsAux : ℕ → ℕ → List ArcSeg → List ArcSeg
-  | 0, _, acc => acc.reverse
-  | n + 1, w, acc =>
-    let u := w &&& 63
-    let v := (w >>> 6) &&& 63
-    let fwd := ((w >>> 12) &&& 1) == 1
-    let viaRaw := (w >>> 13) &&& 7
-    let via := if viaRaw == 0 then none else some (viaRaw - 1)
-    unpackArcsAux n (w >>> 16) (⟨u, v, fwd, via⟩ :: acc)
-
-def unpackArcs (w : ℕ) : List ArcSeg :=
-  unpackArcsAux (w &&& 7) (w >>> 3) []
-
-/-- Popcount of the lowest `ℓ` bits of `m`. -/
-def popAux : ℕ → ℕ → ℕ → ℕ
-  | 0, _, acc => acc
-  | n + 1, m, acc => popAux n (m >>> 1) (acc + (m &&& 1))
-
-def popCount (ℓ m : ℕ) : ℕ := popAux ℓ m 0
-
-/-- Clear all bits of `c` from `a`: `a - (a &&& c)` (exact on `Nat`, no `~~~`). -/
-@[inline] def bitDiff (a c : ℕ) : ℕ := a - (a &&& c)
 
 private lemma testBit_one_iff (n : ℕ) : (1 : ℕ).testBit n = decide (n = 0) := by
   cases n with
@@ -229,32 +204,6 @@ lemma maskOfFinset_inj {ℓ : ℕ} {A B : Finset (Fin ℓ)} (h : maskOfFinset A 
   ext i
   have hb := congrArg (fun n => n.testBit i.val) h
   simpa [testBit_maskOfFinset, i.isLt] using hb
-
-/-! ## 2. Dihedral Canonicalization on `Fin ℓ` -/
-
-/-- Rotate bitmask `m` (on `ℓ` bits) left by `1`: bit `i` moves to `(i + 1) % ℓ`. -/
-@[inline] def rotLeft1 (ℓ m : ℕ) : ℕ :=
-  ((m <<< 1) &&& ((1 <<< ℓ) - 1)) ||| (m >>> (ℓ - 1))
-
-def rotLeft (ℓ m : ℕ) : ℕ → ℕ
-  | 0 => m
-  | t + 1 => rotLeft ℓ (rotLeft1 ℓ m) t
-
-def revMaskAux (ℓ m : ℕ) : ℕ → ℕ → ℕ
-  | 0, acc => acc
-  | i + 1, acc =>
-    let acc' := if m.testBit i then acc ||| (1 <<< (ℓ - 1 - i)) else acc
-    revMaskAux ℓ m i acc'
-
-def revMask (ℓ m : ℕ) : ℕ := revMaskAux ℓ m ℓ 0
-
-def checkRotGe (ℓ m : ℕ) : ℕ → ℕ → Bool
-  | 0, _ => true
-  | n + 1, cur => decide (m ≤ cur) && checkRotGe ℓ m n (rotLeft1 ℓ cur)
-
-/-- `m` is lex-min (smallest `Nat` value) among all `2 * ℓ` dihedral images of `m`. -/
-def isCanonMask (ℓ m : ℕ) : Bool :=
-  checkRotGe ℓ m ℓ m && checkRotGe ℓ m ℓ (revMask ℓ m)
 
 private lemma testBit_rotLeft1 {ℓ m : ℕ} (hℓ : 1 ≤ ℓ) (hm : ∀ j, ℓ ≤ j → m.testBit j = false)
     (i : ℕ) (hi : i < ℓ) :
@@ -543,35 +492,6 @@ theorem exists_dihedral_canon {V : Type*} [DecidableEq V] {G : SimpleGraph V} [D
     obtain ⟨q, hq⟩ := hrev_in_orb t ht
     rw [hq]; exact hmin q (Finset.mem_univ q)
 
-/-! ## 3. Depth-6 Binary Lookup Trie for Forbidden Masks (`ℓ ≤ 64`) -/
-
-/-- Simple lookup array backed by a balanced depth-6 binary tree (exact 6-step kernel lookup). -/
-inductive Trie where
-  | leaf (v : ℕ)
-  | node (l r : Trie)
-
-def Trie.zero : ℕ → Trie
-  | 0 => .leaf 0
-  | d + 1 => let z := Trie.zero d; .node z z
-
-def Trie.get : ℕ → Trie → ℕ → ℕ
-  | 0, .leaf v, _ => v
-  | d + 1, .node l r, idx =>
-    if idx.testBit d then Trie.get d r idx else Trie.get d l idx
-  | _, _, _ => 0
-
-def Trie.orAt : ℕ → Trie → ℕ → ℕ → Trie
-  | 0, .leaf v, _, mask => .leaf (v ||| mask)
-  | d + 1, .node l r, idx, mask =>
-    if idx.testBit d then .node l (Trie.orAt d r idx mask)
-    else .node (Trie.orAt d l idx mask) r
-  | _, t, _, _ => t
-
-def Trie.wf : ℕ → Trie → Prop
-  | 0, .leaf _ => True
-  | d + 1, .node l r => Trie.wf d l ∧ Trie.wf d r
-  | _, _ => False
-
 lemma Trie.wf_zero (d : ℕ) : Trie.wf d (Trie.zero d) := by
   induction d with
   | zero => trivial
@@ -694,11 +614,6 @@ lemma Trie.get_orAt (d : ℕ) (t : Trie) (hwf : Trie.wf d t) (a mask idx : ℕ)
           exact Nat.not_le.mp (decide_eq_false_iff_not.mp this)
         rw [Nat.mod_eq_of_lt h1, Nat.mod_eq_of_lt h2]
 
-@[inline] def forbGet (t : Trie) (i : ℕ) : ℕ := Trie.get 6 t i
-
-@[inline] def forbAddEdge (t : Trie) (i j : ℕ) : Trie :=
-  Trie.orAt 6 (Trie.orAt 6 t i (1 <<< j)) j (1 <<< i)
-
 lemma wf_forbAddEdge {t : Trie} (hwf : Trie.wf 6 t) (i j : ℕ) :
     Trie.wf 6 (forbAddEdge t i j) :=
   Trie.wf_orAt 6 _ j (1 <<< i) (Trie.wf_orAt 6 t i (1 <<< j) hwf)
@@ -720,27 +635,6 @@ lemma forbGet_addEdge {t : Trie} (hwf : Trie.wf 6 t) {i j a b : ℕ} (hi : i < 6
   · subst h1; simp only [Nat.testBit_or, Bool.or_eq_true, bit_pow]; tauto
   · subst h3; simp only [Nat.testBit_or, Bool.or_eq_true, bit_pow]; tauto
   · simp [h1, h3]
-
-/-! ## 4. Base Cycle Forbidden Graph `forb0` & Witness Checking -/
-
-@[inline] def rimEdge (ℓ a b : ℕ) : Bool :=
-  (a + 1) % ℓ == b || (b + 1) % ℓ == a
-
-@[inline] def rimPlusChord (ℓ i j a b : ℕ) : Bool :=
-  rimEdge ℓ a b || (a == i && b == j) || (a == j && b == i)
-
-/-- Build `forb0` containing all step-2 even gaps `2*c` (`2 ≤ c ≤ m + 1`). -/
-def addEvenGapsFor (ℓ m i : ℕ) : ℕ → Trie → Trie
-  | 0, t => t
-  | c + 1, t =>
-    let t' := if 2 ≤ c + 1 then forbAddEdge t i ((i + 2 * (c + 1)) % ℓ) else t
-    addEvenGapsFor ℓ m i c t'
-
-def buildForb0Aux (ℓ m : ℕ) : ℕ → Trie → Trie
-  | 0, t => t
-  | i + 1, t => buildForb0Aux ℓ m i (addEvenGapsFor ℓ m i (m + 1) t)
-
-def buildForb0 (ℓ m : ℕ) : Trie := buildForb0Aux ℓ m ℓ (Trie.zero 6)
 
 /-- Soundness predicate for a `Trie` of forbidden pairs: no remaining exterior vertex `z`
 can be adjacent to both `f a` and `f b` when `(forbGet t a).testBit b = true`. -/
@@ -797,19 +691,6 @@ lemma buildForb0_sound {V : Type*} [DecidableEq V] {G : SimpleGraph V} {S U_rem 
   apply haux_sound ℓ le_rfl (Trie.zero 6)
   refine ⟨Trie.wf_zero 6, fun z _ a b hbit => ?_⟩
   simp [forbGet, Trie.get_zero] at hbit
-
-/-- Check and insert a list of `(i, j, packedArcWit)` pair witnesses into `forb`. -/
-def extWithPinnedZ (pinned : List ℕ) (s i j : ℕ) (e a : ℕ) : Bool :=
-  if e < s then (pinned.getD e 0).testBit a else (a == i || a == j)
-
-def checkPairWits (k ℓ : ℕ) (pinned : List ℕ) (t : Trie) : List (ℕ × ℕ × ℕ) → Option Trie
-  | [] => some t
-  | (i, j, wit) :: rest =>
-    let s := pinned.length
-    if decide (i < ℓ) && decide (j < ℓ) &&
-       arcCheck ℓ (s + 1) (rimEdge ℓ) (extWithPinnedZ pinned s i j) (2 * k + 1) (ℓ - 2) (unpackArcs wit) then
-      checkPairWits k ℓ pinned (forbAddEdge t i j) rest
-    else none
 
 lemma rimEdge_sound {V : Type*} {G : SimpleGraph V} {ℓ : ℕ}
     {f : Fin ℓ → V} (hf_adj : ∀ i, G.Adj (f i) (f (step i)))
@@ -933,18 +814,6 @@ lemma checkPairWits_sound {V : Type*} [DecidableEq V] {G : SimpleGraph V} {S U_r
         rw [hlen] at hcyc
         exact hno (L / 2) (by omega) (by omega) hcyc
 
-/-- Check chord witnesses for weighted degree deficit: returns trie of certified-absent non-cycle chords. -/
-def extPinned (pinned : List ℕ) (e a : ℕ) : Bool :=
-  (pinned.getD e 0).testBit a
-
-def checkChordWits (k ℓ : ℕ) (pinned : List ℕ) (t : Trie) : List (ℕ × ℕ × ℕ) → Option Trie
-  | [] => some t
-  | (i, j, wit) :: rest =>
-    if decide (i + 1 < j) && decide (j < ℓ) && decide (!(i == 0 && j == ℓ - 1)) &&
-       arcCheck ℓ pinned.length (rimPlusChord ℓ i j) (extPinned pinned) (2 * k + 1) (ℓ - 2) (unpackArcs wit) then
-      checkChordWits k ℓ pinned (forbAddEdge t i j) rest
-    else none
-
 def ChordForbSound {V : Type*} (G : SimpleGraph V) {ℓ : ℕ} (f : Fin ℓ → V) (t : Trie) : Prop :=
   Trie.wf 6 t ∧
   ∀ (a b : Fin ℓ), (forbGet t a.val).testBit b.val = true →
@@ -1018,25 +887,6 @@ lemma checkChordWits_sound {V : Type*} [DecidableEq V] {G : SimpleGraph V} {S : 
       · obtain ⟨h1, h2, h3, h4⟩ := hnonrim b a hbi haj
         exact ⟨fun h => h1 h.symm, h2.symm, h4, h3⟩
 
-/-! ## 5. `MaskCapCert`: Weighted Forbidden-Clique Cover + Split -/
-
-inductive MaskCapCert where
-  | triv
-  | cover (cliques : List (ℕ × ℕ))
-  | split (v : ℕ) (yes no : MaskCapCert)
-
-def isForbCliqueAux (ℓ : ℕ) (forb : Trie) (K : ℕ) : ℕ → Bool
-  | 0 => true
-  | i + 1 =>
-    let ok_i := if K.testBit i then
-      let hiK := K >>> (i + 1)
-      (hiK &&& (forbGet forb i >>> (i + 1))) == hiK
-    else true
-    ok_i && isForbCliqueAux ℓ forb K i
-
-def isForbClique (ℓ : ℕ) (forb : Trie) (K : ℕ) : Bool :=
-  (K >>> ℓ == 0) && isForbCliqueAux ℓ forb K ℓ
-
 lemma isForbClique_sound {ℓ : ℕ} {forb : Trie} {K : ℕ}
     (hok : isForbClique ℓ forb K = true) {a b : Fin ℓ}
     (ha : K.testBit a.val = true) (hb : K.testBit b.val = true) (hab : a.val < b.val) :
@@ -1063,37 +913,6 @@ lemma isForbClique_sound {ℓ : ℕ} {forb : Trie} {K : ℕ}
       Nat.add_sub_cancel' (by omega : a.val + 1 ≤ b.val)] at hbit
   rw [hb, Bool.true_and] at hbit
   exact hbit
-
-def coverWeightAt (cliques : List (ℕ × ℕ)) (i : ℕ) : ℕ :=
-  cliques.foldl (fun acc p => if p.2.testBit i then acc + p.1 else acc) 0
-
-def totalCoverWeight (cliques : List (ℕ × ℕ)) : ℕ :=
-  cliques.foldl (fun acc p => acc + p.1) 0
-
-def allVertsCoveredAux (avail S_mask den num : ℕ) (cliques : List (ℕ × ℕ)) : ℕ → Bool
-  | 0 => true
-  | i + 1 =>
-    let ok_i := if avail.testBit i then
-      decide (den + (if S_mask.testBit i then num else 0) ≤ coverWeightAt cliques i)
-    else true
-    ok_i && allVertsCoveredAux avail S_mask den num cliques i
-
-def checkMaskCap (ℓ : ℕ) (forb : Trie) (S_mask den num : ℕ) :
-    ℕ → ℕ → ℕ → MaskCapCert → Bool
-  | avail, cap, target, .triv =>
-    decide (min cap (popCount ℓ avail) * den + min cap (popCount ℓ (avail &&& S_mask)) * num ≤ target)
-  | avail, _, target, .cover cliques =>
-    cliques.all (fun p => isForbClique ℓ forb p.2) &&
-    allVertsCoveredAux avail S_mask den num cliques ℓ &&
-    decide (totalCoverWeight cliques ≤ target)
-  | avail, cap, target, .split v yes no =>
-    decide (v < ℓ) && avail.testBit v &&
-    checkMaskCap ℓ forb S_mask den num (avail - (1 <<< v)) cap target no &&
-    if cap == 0 then true
-    else
-      let wv := den + (if S_mask.testBit v then num else 0)
-      decide (wv ≤ target) &&
-      checkMaskCap ℓ forb S_mask den num (bitDiff avail (forbGet forb v ||| (1 <<< v))) (cap - 1) (target - wv) yes
 
 private lemma coverWeightAt_eq_sum (cliques : List (ℕ × ℕ)) (i : ℕ) :
     coverWeightAt cliques i = (cliques.map (fun p => if p.2.testBit i then p.1 else 0)).sum := by
@@ -1252,16 +1071,6 @@ lemma checkMaskCap_sound {ℓ : ℕ} {forb : Trie} {S_mask den num : ℕ}
       rw [testBit_sub_pow avail v a.val hvav, Bool.and_eq_true, decide_eq_true_eq]
       exact ⟨hBsub a ha, fun h => hvB (by have : a = vf := Fin.ext h; exact this ▸ ha)⟩
 
-/-! ## 6. Recursive Attachment Pinning Tree (`AttachNode` & `AttachEnum`) -/
-
-@[inline] def withinBound (p b mn mx s rest constant scale : ℕ) : Bool :=
-  decide ((mn - s) * rest + constant ≤ scale * (p * mn + b)) &&
-  decide ((mx - s) * rest + constant ≤ scale * (p * mx + b))
-
-@[inline] def withinWtBound (p b mn mx s w sum need den num : ℕ) : Bool :=
-  decide ((mn - s) * w + sum * den ≤ den * (p * mn + b) + need * num) &&
-  decide ((mx - s) * w + sum * den ≤ den * (p * mx + b) + need * num)
-
 lemma affine_interval_le {mn mx u s a c rhs_slope rhs_const : ℕ}
     (hmn : s ≤ mn) (hlo : mn ≤ u) (hhi : u ≤ mx)
     (h1 : (mn - s) * a + c ≤ rhs_slope * mn + rhs_const)
@@ -1287,94 +1096,6 @@ lemma affine_interval_le {mn mx u s a c rhs_slope rhs_const : ℕ}
       le_of_mul_le_mul_left hmul hpos
     rw [← Int.ofNat_sub (by omega : s ≤ u)] at hfin
     exact_mod_cast hfin
-
-/-- Compute `∑_{i ∈ S_mask} (inc[i] + pinnedDeg pinned i)` where `inc[i] = (ℓ - 3) - popCount ℓ (badChords.get i)`. -/
-def pinnedDegAt (pinned : List ℕ) (i : ℕ) : ℕ :=
-  pinned.foldl (fun acc m => if m.testBit i then acc + 1 else acc) 0
-
-def sumNonRemDegAux (ℓ S_mask : ℕ) (badChords : Trie) (pinned : List ℕ) : ℕ → ℕ → ℕ
-  | 0, acc => acc
-  | i + 1, acc =>
-    let add := if S_mask.testBit i then ((ℓ - 3) - popCount ℓ (forbGet badChords i)) + pinnedDegAt pinned i else 0
-    sumNonRemDegAux ℓ S_mask badChords pinned i (acc + add)
-
-def sumNonRemDeg (ℓ S_mask : ℕ) (badChords : Trie) (pinned : List ℕ) : ℕ :=
-  sumNonRemDegAux ℓ S_mask badChords pinned ℓ 0
-
-mutual
-  inductive AttachNode where
-    | leafUnw (top : ℕ) (pairWits : List (ℕ × ℕ × ℕ)) (capCert : MaskCapCert)
-    | leafWt (S_mask den num w need : ℕ) (pairWits chordWits : List (ℕ × ℕ × ℕ)) (capCert : MaskCapCert)
-    | branch (pairWits : List (ℕ × ℕ × ℕ)) (enumTree : AttachEnum)
-
-  inductive AttachEnum where
-    | done (top : ℕ) (capCert : MaskCapCert)
-    | skipNonCanon
-    | skipTie
-    | pin (child : AttachNode)
-    | split (v : ℕ) (yes no : AttachEnum)
-end
-
-mutual
-  def checkAttachNode (k m p b mn mx : ℕ) (forb0 : Trie)
-      (pinned : List ℕ) (sum cap : ℕ) : AttachNode → Bool
-    | .leafUnw top pairWits capCert =>
-      let ℓ := 2 * k + 1 + 2 * m
-      let s := pinned.length
-      withinBound p b mn mx s top sum 1 &&
-      match checkPairWits k ℓ pinned forb0 pairWits with
-      | none => false
-      | some forb => checkMaskCap ℓ forb 0 1 0 ((1 <<< ℓ) - 1) cap top capCert
-    | .leafWt S_mask den num w need pairWits chordWits capCert =>
-      let ℓ := 2 * k + 1 + 2 * m
-      let s := pinned.length
-      decide (0 < den) &&
-      withinWtBound p b mn mx s w sum need den num &&
-      match checkPairWits k ℓ pinned forb0 pairWits, checkChordWits k ℓ pinned (Trie.zero 6) chordWits with
-      | some forb, some badChords =>
-        decide (need + sumNonRemDeg ℓ S_mask badChords pinned ≤ popCount ℓ S_mask * (k - 1)) &&
-        checkMaskCap ℓ forb S_mask den num ((1 <<< ℓ) - 1) cap w capCert
-      | _, _ => false
-    | .branch pairWits enumTree =>
-      let ℓ := 2 * k + 1 + 2 * m
-      decide (pinned.length < mn) &&
-      match checkPairWits k ℓ pinned forb0 pairWits with
-      | none => false
-      | some forb =>
-        checkAttachEnum k m p b mn mx forb0 forb pinned sum cap 0 ((1 <<< ℓ) - 1) enumTree
-
-  def checkAttachEnum (k m p b mn mx : ℕ) (forb0 forb : Trie)
-      (pinned : List ℕ) (sum cap chosen avail : ℕ) : AttachEnum → Bool
-    | .done top capCert =>
-      let ℓ := 2 * k + 1 + 2 * m
-      let s := pinned.length
-      let cpop := popCount ℓ chosen
-      withinBound p b mn mx s top sum 1 &&
-      decide (cpop ≤ top) &&
-      checkMaskCap ℓ forb 0 1 0 avail (cap - cpop) (top - cpop) capCert
-    | .skipNonCanon =>
-      let ℓ := 2 * k + 1 + 2 * m
-      (pinned.length == 0) && (avail == 0) && !(isCanonMask ℓ chosen)
-    | .skipTie =>
-      let ℓ := 2 * k + 1 + 2 * m
-      let s := pinned.length
-      decide (2 ≤ s) && (avail == 0) &&
-      let prev := pinned.getD (s - 1) 0
-      (popCount ℓ chosen == popCount ℓ prev) && decide (chosen < prev)
-    | .pin child =>
-      let ℓ := 2 * k + 1 + 2 * m
-      let cpop := popCount ℓ chosen
-      (avail == 0) && decide (cpop ≤ cap) &&
-      checkAttachNode k m p b mn mx forb0 (pinned ++ [chosen]) (sum + cpop) cpop child
-    | .split v yes no =>
-      let ℓ := 2 * k + 1 + 2 * m
-      decide (v < ℓ) && avail.testBit v &&
-      checkAttachEnum k m p b mn mx forb0 forb pinned sum cap chosen (avail - (1 <<< v)) no &&
-      if popCount ℓ chosen == cap then true
-      else
-        checkAttachEnum k m p b mn mx forb0 forb pinned sum cap
-          (chosen ||| (1 <<< v)) (bitDiff avail (forbGet forb v ||| (1 <<< v))) yes
-end
 
 /-! ## 7. Master Soundness Proof (`attach_cert_sound`) -/
 

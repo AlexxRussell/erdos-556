@@ -1,6 +1,7 @@
 module
 
-public import Erdos556Lib.OddAttachCertV3
+public import Erdos556Lib.OddAttachCertV3Core
+import Erdos556Lib.CertAttachK13L29_C55
 
 public section
 
@@ -23,7 +24,7 @@ private theorem forb0Lit_eq : buildForb0 29 1 = forb0Lit := by rfl
 
 set_option Elab.async false
 
-private lemma joinPieces {v chosen cpop avail : ℕ} {yes no : AttachEnum}
+private theorem joinPieces {v chosen cpop avail : Nat} {yes no : AttachEnum}
     (hno : checkAttachEnum 13 1 7 22 15 76 forb0Lit [] 0 29 chosen cpop (avail - (1 <<< v)) no = true)
     (hyes : checkAttachEnum 13 1 7 22 15 76 forb0Lit [] 0 29 (chosen ||| (1 <<< v)) (cpop + 1)
       (bitDiff avail (forbGet forb0Lit v ||| (1 <<< v))) yes = true)
@@ -48,13 +49,13 @@ private theorem sub_80NY_ok_lit : checkAttachEnum 13 1 7 22 15 76 forb0Lit [] 0 
 
 private def sub_80NNYYYYTrie : Trie := (.node (.node (.node (.node (.node (.node (.leaf 117948912) (.leaf 117686768)) (.node (.leaf 260170224) (.leaf 532804032))) (.node (.node (.leaf 401997703) (.leaf 469696263)) (.node (.leaf 503283215) (.leaf 520076319)))) (.node (.node (.node (.leaf 525859903) (.leaf 520351856)) (.node (.leaf 251781616) (.leaf 125944304))) (.node (.node (.leaf 130253816) (.leaf 65472508)) (.node (.leaf 301862783) (.leaf 419176383))))) (.node (.node (.node (.node (.leaf 477642719) (.leaf 510686179)) (.node (.leaf 534831601) (.leaf 532791520))) (.node (.node (.leaf 260293104) (.leaf 117956848)) (.node (.leaf 235926008) (.leaf 471660796)))) (.node (.node (.node (.leaf 406617983) (.leaf 276709311)) (.node (.leaf 16719839) (.leaf 31426540))) (.node (.node (.leaf 59753464) (.leaf 0)) z1)))) z5)
 
-private lemma sub_80NNYYYYPin (e : AttachEnum)
+private theorem sub_80NNYYYYPin (e : AttachEnum)
     (h : checkAttachEnum 13 1 7 22 15 76 sub_80NNYYYYTrie [2625039] 9 9 0 0 536870911 e = true) :
     checkAttachEnum 13 1 7 22 15 76 forb0Lit [] 0 29 2625039 9 0 (.pin (.branch (some sub_80NNYYYYTrie) [] e)) = true := by
   rw [checkAttachEnum.eq_def]
   exact h
 
-private lemma sub_80NNYYYYJoin {v chosen cpop avail : ℕ} {yes no : AttachEnum}
+private theorem sub_80NNYYYYJoin {v chosen cpop avail : Nat} {yes no : AttachEnum}
     (hno : checkAttachEnum 13 1 7 22 15 76 sub_80NNYYYYTrie [2625039] 9 9 chosen cpop (avail - (1 <<< v)) no = true)
     (hyes : checkAttachEnum 13 1 7 22 15 76 sub_80NNYYYYTrie [2625039] 9 9 (chosen ||| (1 <<< v)) (cpop + 1)
       (bitDiff avail (forbGet sub_80NNYYYYTrie v ||| (1 <<< v))) yes = true)
@@ -332,13 +333,13 @@ private theorem sub_80NNY_ok_lit : checkAttachEnum 13 1 7 22 15 76 forb0Lit [] 0
 
 private def sub_80NNNYYYTrie : Trie := (.node (.node (.node (.node (.node (.node (.leaf 50577648) (.leaf 117555440)) (.node (.leaf 260169920) (.leaf 532803968))) (.node (.node (.leaf 334823171) (.leaf 436108803)) (.node (.leaf 486489095) (.leaf 509582351)))) (.node (.node (.node (.leaf 520613912) (.leaf 251912240)) (.node (.leaf 117555440) (.leaf 125927664))) (.node (.node (.leaf 130220536) (.leaf 65405820)) (.node (.leaf 301729599) (.leaf 418910111))))) (.node (.node (.node (.node (.leaf 477110223) (.leaf 509621217)) (.node (.leaf 532701680) (.leaf 260096224))) (.node (.node (.leaf 117555440) (.leaf 100917360)) (.node (.leaf 201847032) (.leaf 403503228)))) (.node (.node (.node (.leaf 270303039) (.leaf 4079519)) (.node (.leaf 8331214) (.leaf 13599724))) (.node (.node (.leaf 25674232) (.leaf 0)) z1)))) z5)
 
-private lemma sub_80NNNYYYPin (e : AttachEnum)
+private theorem sub_80NNNYYYPin (e : AttachEnum)
     (h : checkAttachEnum 13 1 7 22 15 76 sub_80NNNYYYTrie [2625031] 8 8 0 0 536870911 e = true) :
     checkAttachEnum 13 1 7 22 15 76 forb0Lit [] 0 29 2625031 8 0 (.pin (.branch (some sub_80NNNYYYTrie) [] e)) = true := by
   rw [checkAttachEnum.eq_def]
   exact h
 
-private lemma sub_80NNNYYYJoin {v chosen cpop avail : ℕ} {yes no : AttachEnum}
+private theorem sub_80NNNYYYJoin {v chosen cpop avail : Nat} {yes no : AttachEnum}
     (hno : checkAttachEnum 13 1 7 22 15 76 sub_80NNNYYYTrie [2625031] 8 8 chosen cpop (avail - (1 <<< v)) no = true)
     (hyes : checkAttachEnum 13 1 7 22 15 76 sub_80NNNYYYTrie [2625031] 8 8 (chosen ||| (1 <<< v)) (cpop + 1)
       (bitDiff avail (forbGet sub_80NNNYYYTrie v ||| (1 <<< v))) yes = true)

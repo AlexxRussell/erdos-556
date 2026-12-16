@@ -49,30 +49,31 @@ noncomputable def topEnum : AttachEnum :=
 
 noncomputable def cert : AttachNode := .branch none [] topEnum
 
+-- Keep the mask at each split in numeral form to bound reduction depth.
 theorem topEnum_ok : checkAttachEnum 10 1 6 12 15 58 (buildForb0 23 1) [] 0 23 0 0 8388607 topEnum = true := by
   unfold topEnum
-  exact split_ok_helper (by
-    exact split_ok_helper (by
-      exact split_ok_helper (by
-        exact split_ok_helper (by
-          exact split_ok_helper (by
-            exact split_ok_helper (by
-              exact split_ok_helper (by
-                exact split_ok_helper (by
+  exact split_ok_helper (chosen := 0) (cpop := 0) (avail := 8388607) (by
+    exact split_ok_helper (chosen := 0) (cpop := 0) (avail := 4194303) (by
+      exact split_ok_helper (chosen := 0) (cpop := 0) (avail := 2097151) (by
+        exact split_ok_helper (chosen := 0) (cpop := 0) (avail := 1048575) (by
+          exact split_ok_helper (chosen := 0) (cpop := 0) (avail := 524287) (by
+            exact split_ok_helper (chosen := 0) (cpop := 0) (avail := 262143) (by
+              exact split_ok_helper (chosen := 0) (cpop := 0) (avail := 131071) (by
+                exact split_ok_helper (chosen := 0) (cpop := 0) (avail := 65535) (by
                   exact sub_7_ok
                 ) (by
                   exact sub_6_ok
                 ) (by rfl)
               ) (by
-                exact split_ok_helper (by
+                exact split_ok_helper (chosen := 65536) (cpop := 1) (avail := 61439) (by
                   exact sub_4_ok
                 ) (by
                   exact sub_3_ok
                 ) (by rfl)
               ) (by rfl)
             ) (by
-              exact split_ok_helper (by
-                exact split_ok_helper (by
+              exact split_ok_helper (chosen := 131072) (cpop := 1) (avail := 122879) (by
+                exact split_ok_helper (chosen := 131072) (cpop := 1) (avail := 57343) (by
                   exact sub_9_ok
                 ) (by
                   exact sub_8_ok

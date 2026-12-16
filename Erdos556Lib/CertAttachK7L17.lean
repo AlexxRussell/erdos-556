@@ -31,10 +31,10 @@ private lemma split_ok_helper {v chosen cpop avail : ℕ} {yes no : AttachEnum}
   rw [show 2 * 7 + 1 + 2 * 1 = 17 by rfl]
   simp only [hv, Bool.and_true, hno, hyes, ite_self]
 
-def topEnum : AttachEnum :=
+noncomputable def topEnum : AttachEnum :=
   (.split 16 (.skipNonCanon false 4) (.split 15 sub_0 (.split 14 sub_1 (.split 13 (.skipNonCanon false 16) (.split 12 sub_2 (.split 11 (.split 10 sub_4 (.split 9 sub_6 sub_7)) (.split 10 (.split 9 (.split 8 sub_5 (.split 7 sub_10 (.split 4 (.skipNonCanon false 16) (.split 3 sub_11 sub_12)))) (.split 8 sub_8 sub_9)) sub_3)))))))
 
-def cert : AttachNode := .branch none [] topEnum
+noncomputable def cert : AttachNode := .branch none [] topEnum
 
 theorem topEnum_ok : checkAttachEnum 7 1 4 16 10 40 (buildForb0 17 1) [] 0 17 0 0 131071 topEnum = true := by
   unfold topEnum

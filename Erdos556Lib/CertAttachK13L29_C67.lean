@@ -1,6 +1,7 @@
 module
 
-public import Erdos556Lib.OddAttachCertV3
+public import Erdos556Lib.OddAttachCertV3Core
+import Erdos556Lib.CertChordK13L31_T5
 
 public section
 
@@ -23,7 +24,7 @@ private theorem forb0Lit_eq : buildForb0 29 1 = forb0Lit := by rfl
 
 set_option Elab.async false
 
-private lemma joinPieces {v chosen cpop avail : ℕ} {yes no : AttachEnum}
+private theorem joinPieces {v chosen cpop avail : Nat} {yes no : AttachEnum}
     (hno : checkAttachEnum 13 1 7 22 15 76 forb0Lit [] 0 29 chosen cpop (avail - (1 <<< v)) no = true)
     (hyes : checkAttachEnum 13 1 7 22 15 76 forb0Lit [] 0 29 (chosen ||| (1 <<< v)) (cpop + 1)
       (bitDiff avail (forbGet forb0Lit v ||| (1 <<< v))) yes = true)
@@ -48,13 +49,13 @@ private theorem sub_67NY_ok_lit : checkAttachEnum 13 1 7 22 15 76 forb0Lit [] 0 
 
 private def sub_67NNYYYTrie : Trie := (.node (.node (.node (.node (.node (.node (.leaf 50454648) (.leaf 125886712)) (.node (.leaf 264302784) (.leaf 468646787))) (.node (.node (.leaf 436174595) (.leaf 486522371)) (.node (.leaf 511696391) (.leaf 524025358)))) (.node (.node (.node (.leaf 251785240) (.leaf 125886712)) (.node (.leaf 62963952) (.leaf 65110264))) (.node (.node (.leaf 32702972) (.leaf 285082559)) (.node (.leaf 410781663) (.leaf 473436143))))) (.node (.node (.node (.node (.leaf 506468849) (.leaf 526397688)) (.node (.leaf 264265848) (.leaf 125886712))) (.node (.node (.leaf 50458864) (.leaf 100923640)) (.node (.leaf 201751676) (.leaf 403455550)))) (.node (.node (.node (.leaf 270409631) (.leaf 4132815)) (.node (.leaf 7308262) (.leaf 13091324))) (.node (.node (.leaf 25420024) (.leaf 0)) z1)))) z5)
 
-private lemma sub_67NNYYYPin (e : AttachEnum)
+private theorem sub_67NNYYYPin (e : AttachEnum)
     (h : checkAttachEnum 13 1 7 22 15 76 sub_67NNYYYTrie [1836807] 9 9 0 0 536870911 e = true) :
     checkAttachEnum 13 1 7 22 15 76 forb0Lit [] 0 29 1836807 9 0 (.pin (.branch (some sub_67NNYYYTrie) [] e)) = true := by
   rw [checkAttachEnum.eq_def]
   exact h
 
-private lemma sub_67NNYYYJoin {v chosen cpop avail : ℕ} {yes no : AttachEnum}
+private theorem sub_67NNYYYJoin {v chosen cpop avail : Nat} {yes no : AttachEnum}
     (hno : checkAttachEnum 13 1 7 22 15 76 sub_67NNYYYTrie [1836807] 9 9 chosen cpop (avail - (1 <<< v)) no = true)
     (hyes : checkAttachEnum 13 1 7 22 15 76 sub_67NNYYYTrie [1836807] 9 9 (chosen ||| (1 <<< v)) (cpop + 1)
       (bitDiff avail (forbGet sub_67NNYYYTrie v ||| (1 <<< v))) yes = true)

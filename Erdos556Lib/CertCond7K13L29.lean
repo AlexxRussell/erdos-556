@@ -53,6 +53,66 @@ open OddMidCond7
 namespace CertCond7K13L29
 set_option maxHeartbeats 4000000
 
+theorem fExt_d1_sound : FExtOneSound 13 1 fExt_d1 := by
+  obtain ⟨_, hcheck, htrie⟩ := fExt_d1_ok
+  exact fExtOneSound_of_check (by decide) hcheck htrie
+
+theorem fExt_d2_sound : FExtOneSound 13 2 fExt_d2 := by
+  obtain ⟨_, hcheck, htrie⟩ := fExt_d2_ok
+  exact fExtOneSound_of_check (by decide) hcheck htrie
+
+theorem fExt_d3_sound : FExtOneSound 13 3 fExt_d3 := by
+  obtain ⟨_, hcheck, htrie⟩ := fExt_d3_ok
+  exact fExtOneSound_of_check (by decide) hcheck htrie
+
+theorem fExt_d5_sound : FExtOneSound 13 5 fExt_d5 := by
+  obtain ⟨_, hcheck, htrie⟩ := fExt_d5_ok
+  exact fExtOneSound_of_check (by decide) hcheck htrie
+
+theorem fExt_d6_sound : FExtOneSound 13 6 fExt_d6 := by
+  obtain ⟨_, hcheck, htrie⟩ := fExt_d6_ok
+  exact fExtOneSound_of_check (by decide) hcheck htrie
+
+theorem fExt_d7_sound : FExtOneSound 13 7 fExt_d7 := by
+  obtain ⟨_, hcheck, htrie⟩ := fExt_d7_ok
+  exact fExtOneSound_of_check (by decide) hcheck htrie
+
+theorem fExt_d8_sound : FExtOneSound 13 8 fExt_d8 := by
+  obtain ⟨_, hcheck, htrie⟩ := fExt_d8_ok
+  exact fExtOneSound_of_check (by decide) hcheck htrie
+
+theorem fExt_d9_sound : FExtOneSound 13 9 fExt_d9 := by
+  obtain ⟨_, hcheck, htrie⟩ := fExt_d9_ok
+  exact fExtOneSound_of_check (by decide) hcheck htrie
+
+theorem fExt_d10_sound : FExtOneSound 13 10 fExt_d10 := by
+  obtain ⟨_, hcheck, htrie⟩ := fExt_d10_ok
+  exact fExtOneSound_of_check (by decide) hcheck htrie
+
+theorem fExt_d11_sound : FExtOneSound 13 11 fExt_d11 := by
+  obtain ⟨_, hcheck, htrie⟩ := fExt_d11_ok
+  exact fExtOneSound_of_check (by decide) hcheck htrie
+
+theorem fExt_d12_sound : FExtOneSound 13 12 fExt_d12 := by
+  obtain ⟨_, hcheck, htrie⟩ := fExt_d12_ok
+  exact fExtOneSound_of_check (by decide) hcheck htrie
+
+theorem fExt_d13_sound : FExtOneSound 13 13 fExt_d13 := by
+  obtain ⟨_, hcheck, htrie⟩ := fExt_d13_ok
+  exact fExtOneSound_of_check (by decide) hcheck htrie
+
+theorem fExt_d14_sound : FExtOneSound 13 14 fExt_d14 := by
+  obtain ⟨_, hcheck, htrie⟩ := fExt_d14_ok
+  exact fExtOneSound_of_check (by decide) hcheck htrie
+
+theorem sExt_sound : SExtSound 13 sExtMasks := by
+  obtain ⟨_, hlen, hcheck, hmask⟩ := sExt_ok
+  exact sExtSound_of_list (by decide) hlen hcheck hmask
+
+theorem fPure_sound : FPureSound 13 fPureMasks := by
+  obtain ⟨_, hlen, hcheck, hmask⟩ := fPure_ok
+  exact fPureSound_of_list (by decide) hlen hcheck hmask
+
 theorem fExt_sound : FExtSound 13 fExtTries := by
   intro d
   match d with

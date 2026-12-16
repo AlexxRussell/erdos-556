@@ -2,6 +2,7 @@ module
 
 public import Mathlib
 public import Erdos556Lib.OddLocalMath
+public import Erdos556Lib.OddArcWitnessCore
 
 @[expose] public section
 
@@ -22,75 +23,6 @@ open SimpleGraph Finset OddMidLocal
 namespace OddMidWitness
 set_option maxHeartbeats 2400000
 set_option linter.unusedSectionVars false
-
-/-- One cyclic arc along `C_ℓ` from `u` to `v` (in direction `fwd`), followed by either
-a direct chord (`via = none`) or a 2-edge jump through exterior vertex `e` (`via = some e`)
-to the start `u'` of the next segment. -/
-structure ArcSeg where
-  u : ℕ
-  v : ℕ
-  fwd : Bool
-  via : Option ℕ
-  deriving DecidableEq, Repr
-
-@[inline] def ArcSeg.arcStart (seg : ArcSeg) : ℕ :=
-  if seg.fwd then seg.u else seg.v
-
-@[inline] def ArcSeg.arcLen (ℓ : ℕ) (seg : ArcSeg) : ℕ :=
-  if seg.fwd then (seg.v + ℓ - seg.u) % ℓ else (seg.u + ℓ - seg.v) % ℓ
-
-@[inline] def ArcSeg.segLen (ℓ : ℕ) (seg : ArcSeg) : ℕ :=
-  seg.arcLen ℓ + match seg.via with | none => 1 | some _ => 2
-
-@[inline] def intervalsDisjoint (ℓ s₁ L₁ s₂ L₂ : ℕ) : Bool :=
-  decide (L₁ < (s₂ + ℓ - s₁) % ℓ) && decide (L₂ < (s₁ + ℓ - s₂) % ℓ)
-
-def allPairsCheck {α : Type*} (p : α → α → Bool) : List α → Bool
-  | [] => true
-  | x :: xs => xs.all (fun y => p x y) && allPairsCheck p xs
-
-def segsBoundsOk (ℓ s : ℕ) (segs : List ArcSeg) : Bool :=
-  segs.all fun seg =>
-    decide (seg.u < ℓ) && decide (seg.v < ℓ) &&
-    match seg.via with
-    | none => true
-    | some e => decide (e < s)
-
-def segsArcsDisjoint (ℓ : ℕ) (segs : List ArcSeg) : Bool :=
-  allPairsCheck (fun a b => intervalsDisjoint ℓ a.arcStart (a.arcLen ℓ) b.arcStart (b.arcLen ℓ)) segs
-
-def segsViasNodup (segs : List ArcSeg) : Bool :=
-  allPairsCheck (fun a b =>
-    match a.via, b.via with
-    | some e₁, some e₂ => decide (e₁ ≠ e₂)
-    | _, _ => true) segs
-
-def jumpOk (edgeOk extOk : ℕ → ℕ → Bool) (seg nextSeg : ArcSeg) : Bool :=
-  match seg.via with
-  | none => edgeOk seg.v nextSeg.u
-  | some e => extOk e seg.v && extOk e nextSeg.u
-
-def allJumpsOkAux (edgeOk extOk : ℕ → ℕ → Bool) (first : ArcSeg) : List ArcSeg → Bool
-  | [] => true
-  | [last] => jumpOk edgeOk extOk last first
-  | a :: b :: rest => jumpOk edgeOk extOk a b && allJumpsOkAux edgeOk extOk first (b :: rest)
-
-def allJumpsOk (edgeOk extOk : ℕ → ℕ → Bool) : List ArcSeg → Bool
-  | [] => false
-  | first :: rest => allJumpsOkAux edgeOk extOk first (first :: rest)
-
-def totalArcLen (ℓ : ℕ) (segs : List ArcSeg) : ℕ :=
-  segs.foldl (fun acc seg => acc + seg.segLen ℓ) 0
-
-/-- Pure-`Bool` kernel verifier for an `ArcSeg` odd-cycle witness. -/
-def arcCheck (ℓ s : ℕ) (edgeOk extOk : ℕ → ℕ → Bool) (lo hi : ℕ) (segs : List ArcSeg) : Bool :=
-  !segs.isEmpty &&
-  segsBoundsOk ℓ s segs &&
-  segsArcsDisjoint ℓ segs &&
-  segsViasNodup segs &&
-  allJumpsOk edgeOk extOk segs &&
-  let L := totalArcLen ℓ segs
-  decide (lo ≤ L) && decide (L ≤ hi) && decide (L % 2 = 1)
 
 /-! ### Soundness Lemmas -/
 

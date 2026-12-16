@@ -3,6 +3,7 @@ module
 public import Erdos556Lib.OddMidBase
 public import Erdos556Lib.OddLocalMath
 public import Erdos556Lib.OddArcWitness
+public import Erdos556Lib.OddMidChordCertCore
 
 @[expose] public section
 
@@ -42,46 +43,6 @@ lemma localCrossEdges_eq_crossEdges {V : Type} [DecidableEq V] (G : SimpleGraph 
 lemma localDeg_eq_deg {V : Type} [DecidableEq V] (G : SimpleGraph V) [DecidableRel G.Adj]
     (S : Finset V) (x : V) : OddMidLocal.deg G S x = OddMid.deg G S x := rfl
 
-/-! ## 2. Packed `ArcSeg` Unpacker and Chord-ID Encoding -/
-
-/-- Unpack a compact `Nat`-encoded `List ArcSeg` (low 3 bits = count, 16 bits per segment:
-`u:6, v:6, fwd:1, via:3`; chord certificates use `via = 0` i.e. `none`). -/
-def unpackArcsAux : ℕ → ℕ → List ArcSeg → List ArcSeg
-  | 0, _, acc => acc.reverse
-  | n + 1, w, acc =>
-    let u := w &&& 63
-    let v := (w >>> 6) &&& 63
-    let fwd := ((w >>> 12) &&& 1) == 1
-    let viaRaw := (w >>> 13) &&& 7
-    let via := if viaRaw == 0 then none else some (viaRaw - 1)
-    unpackArcsAux n (w >>> 16) (⟨u, v, fwd, via⟩ :: acc)
-
-def unpackArcs (w : ℕ) : List ArcSeg :=
-  unpackArcsAux (w &&& 7) (w >>> 3) []
-
-/-- Encode an even chord starting at `u < ℓ` of even length `2 * t` (`1 ≤ t ≤ k - 1`)
-as `cid = (t - 1) * ℓ + u`. -/
-@[inline] def chordId (ℓ t u : ℕ) : ℕ := (t - 1) * ℓ + u
-@[inline] def cidStart (ℓ cid : ℕ) : ℕ := cid % ℓ
-@[inline] def cidLen (ℓ cid : ℕ) : ℕ := 2 * (cid / ℓ + 1)
-@[inline] def cidEnd (ℓ cid : ℕ) : ℕ := (cid % ℓ + 2 * (cid / ℓ + 1)) % ℓ
-
-/-- Check if undirected pair `(a, b)` matches any chord ID in `active`. -/
-def chordEdgeOk (ℓ : ℕ) (active : List ℕ) (a b : ℕ) : Bool :=
-  active.any fun cid =>
-    let u := cidStart ℓ cid
-    let v := cidEnd ℓ cid
-    (a == u && b == v) || (a == v && b == u)
-
-/-- Verify a packed `ArcSeg` odd-cycle witness using ONLY rim edges + chords in `active`. -/
-def checkChordWit (k ℓ : ℕ) (active : List ℕ) (w : ℕ) : Bool :=
-  arcCheck ℓ 0 (chordEdgeOk ℓ active) (fun _ _ => false) (2 * k + 1) (ℓ - 2) (unpackArcs w)
-
-/-- Bitmask of a list of chord IDs (`Nat` bitset for O(1) membership filtering). -/
-def bitMask : List ℕ → ℕ
-  | [] => 0
-  | x :: xs => (1 <<< x) ||| bitMask xs
-
 lemma testBit_bitMask_iff (xs : List ℕ) (i : ℕ) :
     (bitMask xs).testBit i = true ↔ i ∈ xs := by
   induction xs with
@@ -98,134 +59,6 @@ lemma testBit_bitMask_iff (xs : List ℕ) (i : ℕ) :
     · rintro (rfl | h)
       · left; rw [Nat.testBit_shiftLeft]; simp
       · exact .inr h
-
-/-! ## 3. Extension-Exclusion Tree (`ExtTree`) with Incompatible-Group Leaves -/
-
-/-- A single pairwise-incompatible group of candidates:
-`[(c_0, []), (c_1, [w_{1,0}]), (c_2, [w_{2,0}, w_{2,1}]), ...]` where `w_{i, j}` witnesses
-that `c_i` and `c_j` cannot coexist with `active`. -/
-abbrev IncompatGroup := List (ℕ × List ℕ)
-
-/-- Extension-exclusion proof tree at a fixed `active` chord set. -/
-inductive ExtTree where
-  /-- Remove individually blocked chords `(cid, w)` from `cands` and continue with `rest`. -/
-  | filter (blocked : List (ℕ × ℕ)) (rest : ExtTree)
-  /-- Leaf: partition remaining `cands` into pairwise-incompatible `groups` with
-  `active.length + groups.length ≤ H`. -/
-  | colorLeaf (groups : List IncompatGroup)
-  /-- Branch on `cid`: `yes` adds `cid` to `active`, `no` drops `cid` from `cands`. -/
-  | branch (cid : ℕ) (yes no : ExtTree)
-
-/-- Verify pairwise incompatibility of `group` against `active`, accumulating seen members
-in `prev` (order matching each member's witness list!). -/
-def checkGroupAux (k ℓ : ℕ) (active : List ℕ) : List ℕ → IncompatGroup → Bool
-  | _, [] => true
-  | prev, (c, ws) :: rest =>
-    ws.length == prev.length &&
-    (List.zipWith (fun p w => checkChordWit k ℓ (c :: p :: active) w) prev ws).all id &&
-    checkGroupAux k ℓ active (prev ++ [c]) rest
-
-def groupMembers (g : IncompatGroup) : List ℕ := g.map Prod.fst
-
-def groupsMask : List IncompatGroup → ℕ
-  | [] => 0
-  | g :: gs => bitMask (groupMembers g) ||| groupsMask gs
-
-def checkExtTree (k ℓ H : ℕ) (active cands : List ℕ) : ExtTree → Bool
-  | .filter blocked rest =>
-    blocked.all (fun p => checkChordWit k ℓ (p.1 :: active) p.2) &&
-    let mask := bitMask (blocked.map Prod.fst)
-    checkExtTree k ℓ H active (cands.filter fun c => !mask.testBit c) rest
-  | .colorLeaf groups =>
-    decide (active.length + groups.length ≤ H) &&
-    groups.all (fun g => checkGroupAux k ℓ active [] g) &&
-    let mask := groupsMask groups
-    cands.all (fun c => mask.testBit c)
-  | .branch cid yes no =>
-    let rem := cands.filter (· != cid)
-    checkExtTree k ℓ H (cid :: active) rem yes &&
-    checkExtTree k ℓ H active rem no
-
-/-! ## 4. Dihedral Canonicalization & Anchor-Prefix Tree (`AnchorTree`) -/
-
-/-- Insert `x` into a sorted `List ℕ` (used to canonically sort a `q`-element dihedral orbit). -/
-def insertSorted (x : ℕ) : List ℕ → List ℕ
-  | [] => [x]
-  | y :: ys => if x ≤ y then x :: y :: ys else y :: insertSorted x ys
-
-def sortNat : List ℕ → List ℕ
-  | [] => []
-  | x :: xs => insertSorted x (sortNat xs)
-
-/-- Lexicographical strict `<` on `List ℕ`. -/
-def listLt : List ℕ → List ℕ → Bool
-  | [], [] => false
-  | [], _ :: _ => true
-  | _ :: _, [] => false
-  | x :: xs, y :: ys => if x < y then true else if y < x then false else listLt xs ys
-
-/-- Dihedral image of start positions `xs ⊆ [0, ℓ)` for chord class `2*t`:
-- `refl = false`: rotation by `-e`, mapping `a ↦ (a + ℓ - e) % ℓ`
-- `refl = true`: reflection + shift, mapping `a ↦ (e + ℓ - a) % ℓ` -/
-def dihedralMap (ℓ : ℕ) (refl : Bool) (e : ℕ) (xs : List ℕ) : List ℕ :=
-  sortNat (xs.map fun a => if refl then (e + ℓ - a) % ℓ else (a + ℓ - e) % ℓ)
-
-/-- Anchor-prefix search tree for fixed chord class `t` (`2*t`-chords). -/
-inductive AnchorTree where
-  /-- Current prefix `sel` alone creates a forbidden odd cycle witnessed by `w`. -/
-  | pruned (w : ℕ)
-  /-- Remove individually-blocked start positions `(u, w)` from `rem` and continue. -/
-  | aFilter (blocked : List (ℕ × ℕ)) (rest : AnchorTree)
-  /-- `sel.length == q`, and dihedral transform `(refl, e)` maps `sel` strictly below `sortNat sel`. -/
-  | nonCanon (refl : Bool) (e : ℕ)
-  /-- `sel.length == q`, and `ext` proves total even chords `≤ H`. -/
-  | exclude (ext : ExtTree)
-  /-- Branch on head `u` of `rem`: `take` includes `u` in anchor `A`, `skip` excludes `u`. -/
-  | split (take skip : AnchorTree)
-  /-- Not enough remaining positions: `sel.length + rem.length < q`. -/
-  | impossible
-
-def allChords (k ℓ : ℕ) : List ℕ := List.range ((k - 1) * ℓ)
-
-def checkAnchorTree (k ℓ H q t : ℕ) (sel rem : List ℕ) : AnchorTree → Bool
-  | .pruned w =>
-    checkChordWit k ℓ (sel.map (chordId ℓ t)) w
-  | .aFilter blocked rest =>
-    let act := sel.map (chordId ℓ t)
-    blocked.all (fun p => checkChordWit k ℓ (chordId ℓ t p.1 :: act) p.2) &&
-    let mask := bitMask (blocked.map Prod.fst)
-    checkAnchorTree k ℓ H q t sel (rem.filter fun u => !mask.testBit u) rest
-  | .nonCanon refl e =>
-    decide (sel.length = q) && decide (e < ℓ) &&
-    listLt (dihedralMap ℓ refl e sel) (sortNat sel)
-  | .exclude ext =>
-    decide (sel.length = q) &&
-    let act := sel.map (chordId ℓ t)
-    let mask := bitMask act
-    checkExtTree k ℓ H act ((allChords k ℓ).filter fun c => !mask.testBit c) ext
-  | .split take skip =>
-    match rem with
-    | [] => false
-    | u :: rem' =>
-      checkAnchorTree k ℓ H q t (u :: sel) rem' take &&
-      checkAnchorTree k ℓ H q t sel rem' skip
-  | .impossible =>
-    decide (sel.length + rem.length < q)
-
-/-- Full threshold-chord certificate for `(k, m, H, q, omitFour)`:
-one `AnchorTree` for each chord class `t ∈ [tMin, k - 1]` (`tMin = if omitFour then 3 else 2`),
-starting from `sel = [0]` and `rem = [1, 2, ..., ℓ - 1]`. -/
-def checkThresholdCert (k m H q : ℕ) (omitFour : Bool) (trees : List AnchorTree) : Bool :=
-  let ℓ := 2 * k + 1 + 2 * m
-  let tMin := if omitFour then 3 else 2
-  let quotaOk :=
-    if omitFour then decide (2 + 2 * ℓ / (m + 3) + (q - 1) * (k - 3) ≤ H)
-    else decide (2 + (q - 1) * (k - 2) ≤ H)
-  let rem0 := (List.range (ℓ - 1)).map (· + 1)
-  decide (1 ≤ q) && quotaOk &&
-  decide (trees.length = k - tMin) &&
-  (List.zipWith (fun idx tr => checkAnchorTree k ℓ H q (tMin + idx) [0] rem0 tr)
-    (List.range trees.length) trees).all id
 
 /-! ## 5. Soundness Proofs -/
 

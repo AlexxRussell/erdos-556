@@ -60,23 +60,24 @@ noncomputable def topEnum : AttachEnum :=
 
 noncomputable def cert : AttachNode := .branch none [] topEnum
 
+-- Keep the mask at each split in numeral form to bound reduction depth.
 theorem topEnum_ok : checkAttachEnum 12 1 7 10 15 70 (buildForb0 27 1) [] 0 27 0 0 134217727 topEnum = true := by
   unfold topEnum
-  exact split_ok_helper (by
-    exact split_ok_helper (by
-      exact split_ok_helper (by
-        exact split_ok_helper (by
-          exact split_ok_helper (by
-            exact split_ok_helper (by
-              exact split_ok_helper (by
-                exact split_ok_helper (by
-                  exact split_ok_helper (by
+  exact split_ok_helper (chosen := 0) (cpop := 0) (avail := 134217727) (by
+    exact split_ok_helper (chosen := 0) (cpop := 0) (avail := 67108863) (by
+      exact split_ok_helper (chosen := 0) (cpop := 0) (avail := 33554431) (by
+        exact split_ok_helper (chosen := 0) (cpop := 0) (avail := 16777215) (by
+          exact split_ok_helper (chosen := 0) (cpop := 0) (avail := 8388607) (by
+            exact split_ok_helper (chosen := 0) (cpop := 0) (avail := 4194303) (by
+              exact split_ok_helper (chosen := 0) (cpop := 0) (avail := 2097151) (by
+                exact split_ok_helper (chosen := 0) (cpop := 0) (avail := 1048575) (by
+                  exact split_ok_helper (chosen := 0) (cpop := 0) (avail := 524287) (by
                     exact sub_9_ok
                   ) (by
-                    exact split_ok_helper (by
+                    exact split_ok_helper (chosen := 262144) (cpop := 1) (avail := 245759) (by
                       exact sub_12_ok
                     ) (by
-                      exact split_ok_helper (by
+                      exact split_ok_helper (chosen := 393216) (cpop := 2) (avail := 106495) (by
                         exact sub_20_ok
                       ) (by
                         exact sub_19_ok
@@ -84,22 +85,22 @@ theorem topEnum_ok : checkAttachEnum 12 1 7 10 15 70 (buildForb0 27 1) [] 0 27 0
                     ) (by rfl)
                   ) (by rfl)
                 ) (by
-                  exact split_ok_helper (by
-                    exact split_ok_helper (by
+                  exact split_ok_helper (chosen := 524288) (cpop := 1) (avail := 491519) (by
+                    exact split_ok_helper (chosen := 524288) (cpop := 1) (avail := 229375) (by
                       exact sub_11_ok
                     ) (by
-                      exact split_ok_helper (by
+                      exact split_ok_helper (chosen := 655360) (cpop := 2) (avail := 90111) (by
                         exact sub_18_ok
                       ) (by
                         exact sub_17_ok
                       ) (by rfl)
                     ) (by rfl)
                   ) (by
-                    exact split_ok_helper (by
-                      exact split_ok_helper (by
-                        exact split_ok_helper (by
-                          exact split_ok_helper (by
-                            exact split_ok_helper (by
+                    exact split_ok_helper (chosen := 786432) (cpop := 2) (avail := 212991) (by
+                      exact split_ok_helper (chosen := 786432) (cpop := 2) (avail := 81919) (by
+                        exact split_ok_helper (chosen := 786432) (cpop := 2) (avail := 16383) (by
+                          exact split_ok_helper (chosen := 786432) (cpop := 2) (avail := 8191) (by
+                            exact split_ok_helper (chosen := 786432) (cpop := 2) (avail := 4095) (by
                               exact sub_16_ok
                             ) (by
                               exact sub_15_ok
@@ -119,11 +120,11 @@ theorem topEnum_ok : checkAttachEnum 12 1 7 10 15 70 (buildForb0 27 1) [] 0 27 0
                   ) (by rfl)
                 ) (by rfl)
               ) (by
-                exact split_ok_helper (by
-                  exact split_ok_helper (by
+                exact split_ok_helper (chosen := 1048576) (cpop := 1) (avail := 983039) (by
+                  exact split_ok_helper (chosen := 1048576) (cpop := 1) (avail := 458751) (by
                     exact sub_10_ok
                   ) (by
-                    exact split_ok_helper (by
+                    exact split_ok_helper (chosen := 1310720) (cpop := 2) (avail := 180223) (by
                       exact sub_14_ok
                     ) (by
                       exact sub_13_ok
