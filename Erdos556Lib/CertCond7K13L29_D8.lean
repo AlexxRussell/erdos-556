@@ -16,6 +16,6 @@ private def fExtEntries_d8 : List (Nat × List (Nat × Nat)) := [(0,[(86,1518034
 
 theorem fExt_d8_ok : ∃ entries, checkFExtOne 13 29 8 entries = true ∧
     buildCTrie entries = fExt_d8 :=
-  ⟨fExtEntries_d8, rfl, rfl⟩
+  ⟨fExtEntries_d8, by decide +kernel, CTrie.of_bits (by decide +kernel)⟩
 
 end CertCond7K13L29

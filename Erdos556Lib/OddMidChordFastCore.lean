@@ -10,43 +10,34 @@ open OddMidChord
 
 namespace OddMidChordFast
 
-/-! ## 1. Cyclic Chord Shift and Depth-9 LSB-First Bitmask Trie (`CTrie`) -/
+/-! ## 1. Cyclic Chord Shift and Packed Bitmask Table (`CTrie`) -/
 
 /-- Shift encoded chord ID `cid = (t - 1) * ℓ + u` by `-s (mod ℓ)`. -/
 @[inline] def shiftCid (ℓ cid s : Nat) : Nat :=
   (cid / ℓ) * ℓ + (cid % ℓ + ℓ - s) % ℓ
 
-/-- Depth-9 LSB-first binary trie mapping `c1 ∈ [0, 512)` to a `Nat` bitmask of `c2`. -/
-inductive CTrie where
-  | empty : CTrie
-  | leaf (mask : Nat) : CTrie
-  | node (l r : CTrie) : CTrie
+/-- Row-major adjacency table for the 512 possible chord IDs. Each row
+is masked before insertion so it cannot contribute to another row. -/
+structure CTrie where
+  bits : Nat
 
-def ctrieGetAux : Nat → CTrie → Nat → Nat
-  | _, .empty, _ => 0
-  | _, .leaf m, _ => m
-  | 0, .node _ _, _ => 0
-  | d + 1, .node l r, idx =>
-    if idx % 2 = 0 then ctrieGetAux d l (idx / 2) else ctrieGetAux d r (idx / 2)
+def CTrie.empty : CTrie := ⟨0⟩
 
-@[inline] def ctrieGet (tr : CTrie) (idx : Nat) : Nat :=
-  if idx < 512 then ctrieGetAux 9 tr idx else 0
+theorem CTrie.of_bits {a b : CTrie} (h : a.bits = b.bits) : a = b := by
+  cases a; cases b; exact congrArg CTrie.mk h
 
-def ctrieInsertAux : Nat → CTrie → Nat → Nat → CTrie
-  | 0, .leaf old, _, m => .leaf (old ||| m)
-  | 0, _, _, m => .leaf m
-  | d + 1, .empty, idx, m =>
-    if idx % 2 = 0 then .node (ctrieInsertAux d .empty (idx / 2) m) .empty
-    else .node .empty (ctrieInsertAux d .empty (idx / 2) m)
-  | d + 1, .leaf _, idx, m =>
-    if idx % 2 = 0 then .node (ctrieInsertAux d .empty (idx / 2) m) .empty
-    else .node .empty (ctrieInsertAux d .empty (idx / 2) m)
-  | d + 1, .node l r, idx, m =>
-    if idx % 2 = 0 then .node (ctrieInsertAux d l (idx / 2) m) r
-    else .node l (ctrieInsertAux d r (idx / 2) m)
+def rowBits : Nat := (1 <<< 512) - 1
+
+def ctrieGet (tr : CTrie) (idx : Nat) : Nat :=
+  Nat.land rowBits (Nat.shiftRight tr.bits (Nat.mul 512 idx))
+
+def tableBits : List (Nat × List (Nat × Nat)) → Nat
+  | [] => 0
+  | (key, entries) :: rest =>
+    ((bitMask (entries.map Prod.fst) &&& rowBits) <<< (512 * key)) ||| tableBits rest
 
 def buildCTrie (entries : List (Nat × List (Nat × Nat))) : CTrie :=
-  entries.foldl (fun tr e => ctrieInsertAux 9 tr e.1 (bitMask (e.2.map Prod.fst))) .empty
+  ⟨tableBits entries⟩
 
 /-! ## 2. Shift-Cached Verifier Definitions -/
 
@@ -59,7 +50,7 @@ def checkCache (k ℓ t : Nat) (s0Wits : List (Nat × Nat)) (f0Entries : List (N
     e.2.all (fun p => checkChordWit k ℓ [c0, e.1, p.1] p.2))
 
 inductive PairProof where
-  /-- Pair `(c, p)` blocked by `F0` relative to anchor start `a ∈ anchors` (`O(9)` trie lookup). -/
+  /-- Pair `(c, p)` blocked by `F0` relative to anchor start `a ∈ anchors` (`O(1)` table lookup). -/
   | f0 (a : Nat)
   /-- Explicit fallback packed `ArcSeg` witness for `c :: p :: active`. -/
   | wit (w : Nat)
@@ -85,15 +76,28 @@ def checkSingleAnchorAux (ℓ : Nat) (f0Trie : CTrie) (a : Nat) : List Nat → L
     prevSh.all (fun sp => (ctrieGet f0Trie sp).testBit sc) &&
     checkSingleAnchorAux ℓ f0Trie a (sc :: prevSh) rest
 
+/-- Check corresponding entries and simultaneous termination in one pass. -/
+def checkZip {α β : Type} (f : α → β → Bool) : List α → List β → Bool
+  | [], [] => true
+  | x :: xs, y :: ys => f x y && checkZip f xs ys
+  | _, _ => false
+
+theorem checkZip_spec {α β : Type} (f : α → β → Bool) (xs : List α) (ys : List β) :
+    checkZip f xs ys = true ↔
+      ys.length = xs.length ∧ (List.zipWith f xs ys).all id = true := by
+  induction xs generalizing ys with
+  | nil => cases ys <;> simp [checkZip]
+  | cons x xs ih =>
+    cases ys <;> simp [checkZip, ih, and_left_comm]
+
 def checkGeneralGroupAux (k ℓ : Nat) (f0Trie : CTrie) (anchors active : List Nat) :
     List Nat → List (Nat × List PairProof) → Bool
   | _, [] => true
   | prev, (c, pfs) :: rest =>
-    pfs.length == prev.length &&
-    (List.zipWith (fun p pf =>
+    checkZip (fun p pf =>
       match pf with
       | .f0 a => anchors.contains a && (ctrieGet f0Trie (shiftCid ℓ p a)).testBit (shiftCid ℓ c a)
-      | .wit w => checkChordWit k ℓ (c :: p :: active) w) prev pfs).all id &&
+      | .wit w => checkChordWit k ℓ (c :: p :: active) w) prev pfs &&
     checkGeneralGroupAux k ℓ f0Trie anchors active (prev ++ [c]) rest
 
 def checkFastGroup (k ℓ : Nat) (f0Trie : CTrie) (anchors active : List Nat) : FastGroup → Bool

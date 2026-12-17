@@ -6,15 +6,11 @@ public import Erdos556Lib.OddMidChordFastCore
 
 /-! Executable checks for `OddMidCond7`. Graph soundness is proved in `OddCond7Cert`. -/
 
-open OddMidWitness OddMidChord OddMidChordFast
+open OddMidWitness OddMidWitness.Mask OddMidChord OddMidChordFast
 
 namespace OddMidCond7
 
 /-! ## 1. Bitmask, Popcount & Dihedral Canonicalization Helpers -/
-
-def popAux : Nat → Nat → Nat → Nat
-  | 0, _, acc => acc
-  | n + 1, m, acc => popAux n (m >>> 1) (acc + (m &&& 1))
 
 def popCount (ℓ m : Nat) : Nat := popAux ℓ m 0
 
@@ -29,12 +25,6 @@ def rotLeft (ℓ m : Nat) : Nat → Nat
 
 @[inline] def rotLeftFast (ℓ m t : Nat) : Nat :=
   if t == 0 then m else ((m <<< t) &&& ((1 <<< ℓ) - 1)) ||| (m >>> (ℓ - t))
-
-def revMaskAux (ℓ m : Nat) : Nat → Nat → Nat
-  | 0, acc => acc
-  | i + 1, acc =>
-    let acc' := if m.testBit i then acc ||| (1 <<< (ℓ - 1 - i)) else acc
-    revMaskAux ℓ m i acc'
 
 def revMask (ℓ m : Nat) : Nat := revMaskAux ℓ m ℓ 0
 
@@ -74,6 +64,26 @@ inductive CondGroup where
   | singleExt (a d : Nat) (cs : List Nat)
   | general (entries : List (Nat × List CondPairProof))
 
+/-- Pair evidence is a sequence of ten-bit fields. Zero denotes a pure
+chord pair. Other fields give a five-bit start and five-bit distance. -/
+def pairFields : Nat → Nat → List CondPairProof
+  | 0, _ => []
+  | n+1, w =>
+    let p := if Nat.beq (Nat.land w 1023) 0 then CondPairProof.pure
+      else .ext (Nat.land w 31) (Nat.land (Nat.shiftRight w 5) 31)
+    p :: pairFields n (Nat.shiftRight w 10)
+
+def groupFields : Nat → Nat → Nat → List (Nat × List CondPairProof)
+  | 0, _, _ => []
+  | n+1, j, w =>
+    (Nat.land w 511, pairFields j (Nat.shiftRight w 9)) ::
+      groupFields n (j+1) (Nat.shiftRight w (9+10*j))
+
+/-- The first five bits count entries. Entry j contains a nine-bit chord
+identifier and j proofs against the preceding members, in order. -/
+def unpackGroup (w : Nat) : CondGroup :=
+  .general (groupFields (Nat.land w 31) 0 (Nat.shiftRight w 5))
+
 def condGroupMembers : CondGroup → List Nat
   | .singleExt _ _ cs => cs
   | .general entries => entries.map Prod.fst
@@ -93,15 +103,14 @@ def checkGeneralCondAux (ℓ : Nat) (fPureMasks : List Nat) (fExtTries : List CT
     List Nat → List (Nat × List CondPairProof) → Bool
   | _, [] => true
   | prev, (c, pfs) :: rest =>
-    pfs.length == prev.length &&
-    (List.zipWith (fun p pf =>
+    checkZip (fun p pf =>
       match pf with
       | .pure => (fPureMasks.getD (p / ℓ) 0).testBit (shiftCid ℓ c (p % ℓ))
       | .ext a d =>
         decide (a < ℓ) && decide (d < ℓ) &&
         M.testBit a && M.testBit ((a + d) % ℓ) &&
         (ctrieGet (fExtTries.getD d .empty) (shiftCid ℓ p a)).testBit (shiftCid ℓ c a))
-      prev pfs).all id &&
+      prev pfs &&
     checkGeneralCondAux ℓ fPureMasks fExtTries M (prev ++ [c]) rest
 
 def checkCondGroup (ℓ : Nat) (fPureMasks : List Nat) (fExtTries : List CTrie) (M : Nat) : CondGroup → Bool

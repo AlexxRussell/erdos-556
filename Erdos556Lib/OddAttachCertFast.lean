@@ -16,13 +16,13 @@ minimum degree `∀ i, k + 1 ≤ deg G S (f i)` and exterior count `mn ≤ u ≤
 
 The verifier uses `rfl` and `decide` with the standard axioms.
 1. Packed-`Nat` `ArcSeg` witnesses checked by `OddMidWitness.arcCheck`.
-2. Depth-6 binary lookup trie `Trie6` for O(1)-step forbidden-pair bitmask lookup (`ℓ ≤ 64`).
+2. Packed forbidden-pair masks with 64 bits per row (`ℓ ≤ 64`).
 3. `MaskCapCert` (weighted forbidden-clique covers + optional vertex split) for O(ℓ) leaf checks.
 4. `AttachNode` / `AttachEnum` recursive pinning tree with dihedral canonicalization at depth `0`
    and ascending-mask tie-breaking at depth `s ≥ 2`.
 -/
 
-open SimpleGraph Finset OddMidLocal OddMidWitness
+open SimpleGraph Finset OddMidLocal OddMidWitness OddMidWitness.Mask
 
 namespace OddMidAttachFast
 set_option maxHeartbeats 4000000
@@ -126,7 +126,7 @@ lemma popCount_eq_card (ℓ m : ℕ) :
   | zero => intro k acc; simp [popAux]
   | succ n ih =>
     intro k acc
-    rw [popAux, ← Nat.shiftRight_add, ih (k + 1)]
+    rw [popAux_succ, ← Nat.shiftRight_add, ih (k + 1)]
     have hbit : (m >>> k) &&& 1 = if m.testBit k = true then 1 else 0 := by
       rw [Nat.and_one_is_mod, Nat.testBit_eq_decide_div_mod_eq, Nat.shiftRight_eq_div_pow]
       have hlt : m / 2 ^ k % 2 < 2 := Nat.mod_lt _ (by omega)
@@ -246,7 +246,7 @@ private lemma testBit_revMaskAux (ℓ m : ℕ) : ∀ n acc, n ≤ ℓ →
   | zero => intro acc _ j; simp [revMaskAux]
   | succ n ih =>
     intro acc hn j
-    rw [revMaskAux, ih _ (by omega) j]
+    rw [revMaskAux_succ, ih _ (by omega) j]
     split_ifs with hmn
     · rw [Nat.testBit_or, Nat.testBit_shiftLeft, testBit_one_iff]
       cases ha : acc.testBit j
@@ -327,17 +327,17 @@ private lemma testBit_rotLeft {ℓ : ℕ} (hℓ : 1 ≤ ℓ) :
     intro m hm j
     simp only [rotLeft, Nat.zero_mul, Nat.add_zero]
     by_cases hj : j < ℓ
-    · rw [if_pos hj, Nat.mod_eq_of_lt hj]
-    · rw [if_neg hj]; exact hm j (by omega)
+    · rw [ite_eq_left hj, Nat.mod_eq_of_lt hj]
+    · rw [ite_eq_right hj]; exact hm j (by omega)
   | succ t ih =>
     intro m hm j
     rw [rotLeft, ih (rotLeft1 ℓ m) (rotLeft1_lt hℓ hm) j]
     by_cases hj : j < ℓ
-    · rw [if_pos hj, if_pos hj, testBit_rotLeft1 hℓ hm _ (Nat.mod_lt _ (by omega))]
+    · rw [ite_eq_left hj, ite_eq_left hj, testBit_rotLeft1 hℓ hm _ (Nat.mod_lt _ (by omega))]
       congr 1
       have h1 : (j + t * (ℓ - 1)) % ℓ + ℓ - 1 = (j + t * (ℓ - 1)) % ℓ + (ℓ - 1) := by omega
       rw [h1, Nat.mod_add_mod, Nat.add_assoc, show t * (ℓ - 1) + (ℓ - 1) = (t + 1) * (ℓ - 1) by rw [Nat.succ_mul]]
-    · rw [if_neg hj, if_neg hj]
+    · rw [ite_eq_right hj, ite_eq_right hj]
 
 private lemma testBit_rotLeftFast {ℓ m t : ℕ} (ht : t < ℓ)
     (hm : ∀ j, ℓ ≤ j → m.testBit j = false) (j : ℕ) :
@@ -347,12 +347,12 @@ private lemma testBit_rotLeftFast {ℓ m t : ℕ} (ht : t < ℓ)
   · subst ht0
     simp only [beq_self_eq_true, ↓reduceIte, Nat.zero_mul, Nat.add_zero]
     by_cases hj : j < ℓ
-    · rw [if_pos hj, Nat.mod_eq_of_lt hj]
-    · rw [if_neg hj]; exact hm j (by omega)
+    · rw [ite_eq_left hj, Nat.mod_eq_of_lt hj]
+    · rw [ite_eq_right hj]; exact hm j (by omega)
   · simp only [beq_iff_eq, ht0, ↓reduceIte, Nat.testBit_or, Nat.testBit_and,
                Nat.testBit_shiftLeft, Nat.testBit_shiftRight, testBit_fullMask_iff]
     by_cases hj : j < ℓ
-    · rw [if_pos hj, decide_eq_true hj, Bool.and_true]
+    · rw [ite_eq_left hj, decide_eq_true hj, Bool.and_true]
       by_cases htj : t ≤ j
       · have hhi : m.testBit (ℓ - t + j) = false := hm _ (by omega)
         rw [hhi, Bool.or_false, decide_eq_true htj, Bool.true_and]
@@ -376,7 +376,7 @@ private lemma testBit_rotLeftFast {ℓ m t : ℕ} (ht : t < ℓ)
             omega
           rw [heq, Nat.add_mul_mod_self_right, Nat.mod_eq_of_lt (by omega)]
         rw [hmod]
-    · rw [if_neg hj, decide_eq_false hj, Bool.and_false, Bool.false_or]
+    · rw [ite_eq_right hj, decide_eq_false hj, Bool.and_false, Bool.false_or]
       exact hm _ (by omega)
 
 private lemma rotLeftFast_eq_rotLeft {ℓ m t : ℕ} (ht : t < ℓ)
@@ -444,7 +444,7 @@ private lemma revMask_eq {V : Type*} {G : SimpleGraph V} [DecidableRel G.Adj]
   | zero => intro acc _ j; simp [revMaskAux]
   | succ n ih =>
     intro acc hn j
-    rw [revMaskAux, ih _ (by omega) j]
+    rw [revMaskAux_succ, ih _ (by omega) j]
     split_ifs with hmn
     · rw [Nat.testBit_or, Nat.testBit_shiftLeft, testBit_one_iff]
       cases ha : acc.testBit j
@@ -526,7 +526,7 @@ theorem exists_dihedral_canon {V : Type*} [DecidableEq V] {G : SimpleGraph V} [D
               · have hlt : s < ℓ := Nat.mod_lt _ hℓpos
                 have hpos : 0 < s := Nat.pos_of_ne_zero hs
                 have hlt2 : ℓ - s < ℓ := by omega
-                rw [Nat.mod_eq_of_lt hlt2, if_neg hs]; omega]
+                rw [Nat.mod_eq_of_lt hlt2, ite_eq_right hs]; omega]
         split_ifs <;> simp
       rw [hsum, shift_zero]
   -- Helper: rotating `orb p` by `ℓ - 1` stays in `orb`!
@@ -1078,8 +1078,10 @@ lemma isForbClique_sound {ℓ : ℕ} {forb : Trie} {K : ℕ}
       by_cases hin : i = n
       · subst hin
         have h1 := h.1
-        simp only [hKi, ↓reduceIte, beq_iff_eq] at h1
-        exact h1
+        simp only [hKi, ↓reduceIte] at h1
+        rcases Bool.or_eq_true _ _ |>.mp h1 with hzero | heq
+        · rw [beq_iff_eq.mp hzero, Nat.zero_and]
+        · exact beq_iff_eq.mp heq
       · exact ih h.2 i (by omega) hKi
   have heq := haux ℓ (Bool.and_eq_true _ _ |>.mp hok).2 a.val a.isLt ha
   have hbit := congrArg (fun x => x.testBit (b.val - (a.val + 1))) heq
@@ -1114,6 +1116,24 @@ private lemma totalCoverWeight_eq_sum (cliques : List (ℕ × ℕ)) :
 
 /-- Soundness of `MaskCapCert`: every `forb`-independent subset `B ⊆ avail` of size `≤ cap`
 satisfies `B.card * den + (B ∩ S_mask).card * num ≤ target`. -/
+private lemma coveredMask_sound {cs : List (ℕ × ℕ)} {i : ℕ}
+    (h : (coveredMask cs).testBit i = true) : 1 ≤ coverWeightAt cs i := by
+  rw [coverWeightAt_eq_sum]
+  induction cs with
+  | nil => simp [coveredMask] at h
+  | cons p ps ih =>
+    obtain ⟨w, m⟩ := p
+    simp only [coveredMask, List.map_cons, List.sum_cons] at h ⊢
+    split_ifs at h with hw
+    · exact le_add_left (ih h)
+    · change (m ||| coveredMask ps).testBit i = true at h
+      rw [Nat.testBit_or, Bool.or_eq_true] at h
+      rcases h with hm | ht
+      · rw [ite_eq_left hm]
+        have : w ≠ 0 := by simpa using hw
+        omega
+      · exact le_add_left (ih ht)
+
 lemma checkMaskCap_sound {ℓ : ℕ} {forb : Trie} {S_mask den num : ℕ}
     (cert : MaskCapCert) :
     ∀ (avail cap target : ℕ),
@@ -1161,7 +1181,17 @@ lemma checkMaskCap_sound {ℓ : ℕ} {forb : Trie} {S_mask den num : ℕ}
           · subst hin
             have h1 := h.1; simp only [hav, ↓reduceIte, decide_eq_true_eq] at h1; exact h1
           · exact ih h.2 i (by omega) hav
-      intro a ha; exact aux ℓ hcov a.val a.isLt (hBsub a ha)
+      intro a ha
+      unfold covered at hcov
+      split at hcov
+      · rename_i hunit
+        simp only [Bool.and_eq_true, beq_iff_eq] at hunit
+        rw [hunit.1, hunit.2, ite_self, Nat.add_zero]
+        have heq : avail &&& coveredMask cliques = avail := Nat.eq_of_beq_eq_true hcov
+        have hbit := congrArg (fun x => x.testBit a.val) heq
+        rw [Nat.testBit_and, hBsub a ha, Bool.true_and] at hbit
+        exact coveredMask_sound hbit
+      · exact aux ℓ hcov a.val a.isLt (hBsub a ha)
     have hlhs : B.card * den + (B.filter fun a => S_mask.testBit a.val = true).card * num =
         ∑ a ∈ B, (den + (if S_mask.testBit a.val = true then num else 0)) := by
       rw [Finset.sum_add_distrib, Finset.sum_const, smul_eq_mul, Finset.sum_ite, Finset.sum_const,

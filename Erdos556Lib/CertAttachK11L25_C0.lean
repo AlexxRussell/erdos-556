@@ -11,14 +11,7 @@ namespace CertAttachK11L25
 set_option maxRecDepth 2000000
 set_option maxHeartbeats 20000000
 
-private abbrev z1 : Trie := .node (.leaf 0) (.leaf 0)
-private abbrev z2 : Trie := .node z1 z1
-private abbrev z3 : Trie := .node z2 z2
-private abbrev z4 : Trie := .node z3 z3
-private abbrev z5 : Trie := .node z4 z4
-private abbrev z6 : Trie := .node z5 z5
-
-private def forb0Lit : Trie := (.node (.node (.node (.node (.node (.node (.leaf 2097168) (.leaf 4194336)) (.node (.leaf 8388672) (.leaf 16777344))) (.node (.node (.leaf 257) (.leaf 514)) (.node (.leaf 1028) (.leaf 2056)))) (.node (.node (.node (.leaf 4112) (.leaf 8224)) (.node (.leaf 16448) (.leaf 32896))) (.node (.node (.leaf 65792) (.leaf 131584)) (.node (.leaf 263168) (.leaf 526336))))) (.node (.node (.node (.node (.leaf 1052672) (.leaf 2105344)) (.node (.leaf 4210688) (.leaf 8421376))) (.node (.node (.leaf 16842752) (.leaf 131073)) (.node (.leaf 262146) (.leaf 524292)))) (.node (.node (.node (.leaf 1048584) (.leaf 0)) z1) z2))) z5)
+private def forb0Lit : Trie := ⟨2527415045870564035932198713303229135023066497310821104162993638365216674333322966511232266778526004470148687361010255624476934653105844729474763725413054302468488667097048559672169938801454767519543993674895790795242040921903226861001801789114786450884862010972316227606222010207644130296563200063820643793761193256248659544171590611022634707244742706792565925234357679953529998428061986399283080125604619536598143607838353419898660967550221215279495145014071956340752⟩
 
 private theorem forb0Lit_eq : buildForb0 25 1 = forb0Lit := by rfl
 

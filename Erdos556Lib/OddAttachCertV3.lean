@@ -16,13 +16,13 @@ minimum degree `∀ i, k + 1 ≤ deg G S (f i)` and exterior count `mn ≤ u ≤
 
 The verifier uses `rfl` and `decide` with the standard axioms.
 1. Packed-`Nat` `ArcSeg` witnesses checked by `OddMidWitness.arcCheck`.
-2. Depth-6 binary lookup trie `Trie6` for O(1)-step forbidden-pair bitmask lookup (`ℓ ≤ 64`).
+2. Packed forbidden-pair masks with 64 bits per row (`ℓ ≤ 64`).
 3. `MaskCapCert` (weighted forbidden-clique covers + optional vertex split) for O(ℓ) leaf checks.
 4. `AttachNode` / `AttachEnum` recursive pinning tree with dihedral canonicalization at depth `0`
    and ascending-mask tie-breaking at depth `s ≥ 2`.
 -/
 
-open SimpleGraph Finset OddMidLocal OddMidWitness
+open SimpleGraph Finset OddMidLocal OddMidWitness OddMidWitness.Mask
 
 namespace OddMidAttachV3
 set_option maxHeartbeats 4000000
@@ -126,7 +126,7 @@ lemma popCount_eq_card (ℓ m : ℕ) :
   | zero => intro k acc; simp [popAux]
   | succ n ih =>
     intro k acc
-    rw [popAux, ← Nat.shiftRight_add, ih (k + 1)]
+    rw [popAux_succ, ← Nat.shiftRight_add, ih (k + 1)]
     have hbit : (m >>> k) &&& 1 = if m.testBit k = true then 1 else 0 := by
       rw [Nat.and_one_is_mod, Nat.testBit_eq_decide_div_mod_eq, Nat.shiftRight_eq_div_pow]
       have hlt : m / 2 ^ k % 2 < 2 := Nat.mod_lt _ (by omega)
@@ -246,7 +246,7 @@ private lemma testBit_revMaskAux (ℓ m : ℕ) : ∀ n acc, n ≤ ℓ →
   | zero => intro acc _ j; simp [revMaskAux]
   | succ n ih =>
     intro acc hn j
-    rw [revMaskAux, ih _ (by omega) j]
+    rw [revMaskAux_succ, ih _ (by omega) j]
     split_ifs with hmn
     · rw [Nat.testBit_or, Nat.testBit_shiftLeft, testBit_one_iff]
       cases ha : acc.testBit j
@@ -327,17 +327,17 @@ private lemma testBit_rotLeft {ℓ : ℕ} (hℓ : 1 ≤ ℓ) :
     intro m hm j
     simp only [rotLeft, Nat.zero_mul, Nat.add_zero]
     by_cases hj : j < ℓ
-    · rw [if_pos hj, Nat.mod_eq_of_lt hj]
-    · rw [if_neg hj]; exact hm j (by omega)
+    · rw [ite_eq_left hj, Nat.mod_eq_of_lt hj]
+    · rw [ite_eq_right hj]; exact hm j (by omega)
   | succ t ih =>
     intro m hm j
     rw [rotLeft, ih (rotLeft1 ℓ m) (rotLeft1_lt hℓ hm) j]
     by_cases hj : j < ℓ
-    · rw [if_pos hj, if_pos hj, testBit_rotLeft1 hℓ hm _ (Nat.mod_lt _ (by omega))]
+    · rw [ite_eq_left hj, ite_eq_left hj, testBit_rotLeft1 hℓ hm _ (Nat.mod_lt _ (by omega))]
       congr 1
       have h1 : (j + t * (ℓ - 1)) % ℓ + ℓ - 1 = (j + t * (ℓ - 1)) % ℓ + (ℓ - 1) := by omega
       rw [h1, Nat.mod_add_mod, Nat.add_assoc, show t * (ℓ - 1) + (ℓ - 1) = (t + 1) * (ℓ - 1) by rw [Nat.succ_mul]]
-    · rw [if_neg hj, if_neg hj]
+    · rw [ite_eq_right hj, ite_eq_right hj]
 
 private lemma testBit_rotLeftFast {ℓ m t : ℕ} (ht : t < ℓ)
     (hm : ∀ j, ℓ ≤ j → m.testBit j = false) (j : ℕ) :
@@ -347,12 +347,12 @@ private lemma testBit_rotLeftFast {ℓ m t : ℕ} (ht : t < ℓ)
   · subst ht0
     simp only [beq_self_eq_true, ↓reduceIte, Nat.zero_mul, Nat.add_zero]
     by_cases hj : j < ℓ
-    · rw [if_pos hj, Nat.mod_eq_of_lt hj]
-    · rw [if_neg hj]; exact hm j (by omega)
+    · rw [ite_eq_left hj, Nat.mod_eq_of_lt hj]
+    · rw [ite_eq_right hj]; exact hm j (by omega)
   · simp only [beq_iff_eq, ht0, ↓reduceIte, Nat.testBit_or, Nat.testBit_and,
                Nat.testBit_shiftLeft, Nat.testBit_shiftRight, testBit_fullMask_iff]
     by_cases hj : j < ℓ
-    · rw [if_pos hj, decide_eq_true hj, Bool.and_true]
+    · rw [ite_eq_left hj, decide_eq_true hj, Bool.and_true]
       by_cases htj : t ≤ j
       · have hhi : m.testBit (ℓ - t + j) = false := hm _ (by omega)
         rw [hhi, Bool.or_false, decide_eq_true htj, Bool.true_and]
@@ -376,13 +376,13 @@ private lemma testBit_rotLeftFast {ℓ m t : ℕ} (ht : t < ℓ)
             omega
           rw [heq, Nat.add_mul_mod_self_right, Nat.mod_eq_of_lt (by omega)]
         rw [hmod]
-    · rw [if_neg hj, decide_eq_false hj, Bool.and_false, Bool.false_or]
+    · rw [ite_eq_right hj, decide_eq_false hj, Bool.and_false, Bool.false_or]
       exact hm _ (by omega)
 
 private lemma testBit_rotLeftFast_sub {ℓ m t j : ℕ} (ht : t < ℓ)
     (hm : ∀ r, ℓ ≤ r → m.testBit r = false) (hj : j < ℓ) :
     (rotLeftFast ℓ m t).testBit j = m.testBit ((j + ℓ - t) % ℓ) := by
-  rw [testBit_rotLeftFast ht hm j, if_pos hj]
+  rw [testBit_rotLeftFast ht hm j, ite_eq_left hj]
   congr 1
   have hmul : t * (ℓ - 1) + t = t * ℓ := by
     have := Nat.mul_sub_left_distrib t ℓ 1
@@ -493,7 +493,7 @@ private lemma revMask_eq {V : Type*} {G : SimpleGraph V} [DecidableRel G.Adj]
   | zero => intro acc _ j; simp [revMaskAux]
   | succ n ih =>
     intro acc hn j
-    rw [revMaskAux, ih _ (by omega) j]
+    rw [revMaskAux_succ, ih _ (by omega) j]
     split_ifs with hmn
     · rw [Nat.testBit_or, Nat.testBit_shiftLeft, testBit_one_iff]
       cases ha : acc.testBit j
@@ -575,7 +575,7 @@ theorem exists_dihedral_canon {V : Type*} [DecidableEq V] {G : SimpleGraph V} [D
               · have hlt : s < ℓ := Nat.mod_lt _ hℓpos
                 have hpos : 0 < s := Nat.pos_of_ne_zero hs
                 have hlt2 : ℓ - s < ℓ := by omega
-                rw [Nat.mod_eq_of_lt hlt2, if_neg hs]; omega]
+                rw [Nat.mod_eq_of_lt hlt2, ite_eq_right hs]; omega]
         split_ifs <;> simp
       rw [hsum, shift_zero]
   -- Helper: rotating `orb p` by `ℓ - 1` stays in `orb`!
@@ -703,214 +703,25 @@ theorem exists_dihedral_canon {V : Type*} [DecidableEq V] {G : SimpleGraph V} [D
     rw [hq]; exact hmin q (Finset.mem_univ q)
 
 lemma Trie.beq_eq {t1 t2 : Trie} (h : t1.beq t2 = true) : t1 = t2 := by
-  induction t1 generalizing t2 with
-  | leaf a =>
-    cases t2 with
-    | leaf b => simp only [Trie.beq, beq_iff_eq] at h; rw [h]
-    | node _ _ => cases h
-  | node l1 r1 ihl ihr =>
-    cases t2 with
-    | leaf _ => cases h
-    | node l2 r2 =>
-      simp only [Trie.beq, Bool.and_eq_true] at h
-      rw [ihl h.1, ihr h.2]
+  cases t1; cases t2
+  congr 1
+  exact Nat.eq_of_beq_eq_true h
 
-lemma Trie.wf_zero (d : ℕ) : Trie.wf d (Trie.zero d) := by
-  induction d with
-  | zero => trivial
-  | succ d ih => exact ⟨ih, ih⟩
+private lemma forbGet_bit (t : Trie) (a b : ℕ) (hb : b < 64) :
+    (forbGet t a).testBit b = t.bits.testBit (64*a+b) := by
+  change ((2^64-1) &&& (t.bits >>> (64*a))).testBit b = _
+  rw [Nat.testBit_and, Nat.testBit_shiftRight, Nat.testBit_two_pow_sub_one]
+  simp [hb]
 
-lemma Trie.wf_orAt (d : ℕ) (t : Trie) (idx mask : ℕ) (hwf : Trie.wf d t) :
-    Trie.wf d (Trie.orAt d t idx mask) := by
-  induction d generalizing t with
-  | zero =>
-    cases t with
-    | leaf _ => trivial
-    | node _ _ => exact False.elim hwf
-  | succ d ih =>
-    cases t with
-    | leaf _ => exact False.elim hwf
-    | node l r =>
-      simp only [Trie.orAt]
-      split_ifs
-      · exact ⟨hwf.1, ih r hwf.2⟩
-      · exact ⟨ih l hwf.1, hwf.2⟩
-
-lemma Trie.get_zero (d idx : ℕ) : Trie.get d (Trie.zero d) idx = 0 := by
-  induction d with
-  | zero => rfl
-  | succ d ih =>
-    simp only [Trie.zero, Trie.get]
-    split_ifs <;> exact ih
-
-private lemma Trie.get_mod (d : ℕ) (tr : Trie) (x : ℕ) :
-    Trie.get d tr x = Trie.get d tr (x % 2 ^ d) := by
-  induction d generalizing tr x with
-  | zero => cases tr <;> rfl
-  | succ d' ihd =>
-    cases tr with
-    | leaf _ => rfl
-    | node l' r' =>
-      simp only [Trie.get]
-      have hbm : (x % 2 ^ (d' + 1)).testBit d' = x.testBit d' := by
-        rw [Nat.testBit_mod_two_pow]; simp
-      rw [hbm]
-      have hmod2 : (x % 2 ^ (d' + 1)) % 2 ^ d' = x % 2 ^ d' := by
-        rw [Nat.pow_succ, Nat.mod_mul_right_mod]
-      split_ifs
-      · rw [ihd r' x, ← hmod2, ← ihd r' (x % 2 ^ (d' + 1))]
-      · rw [ihd l' x, ← hmod2, ← ihd l' (x % 2 ^ (d' + 1))]
-
-private lemma Trie.orAt_mod (d : ℕ) (tr : Trie) (x mask : ℕ) :
-    Trie.orAt d tr x mask = Trie.orAt d tr (x % 2 ^ d) mask := by
-  induction d generalizing tr x with
-  | zero => cases tr <;> rfl
-  | succ d' ihd =>
-    cases tr with
-    | leaf _ => rfl
-    | node l' r' =>
-      simp only [Trie.orAt]
-      have hbm : (x % 2 ^ (d' + 1)).testBit d' = x.testBit d' := by
-        rw [Nat.testBit_mod_two_pow]; simp
-      rw [hbm]
-      have hmod2 : (x % 2 ^ (d' + 1)) % 2 ^ d' = x % 2 ^ d' := by
-        rw [Nat.pow_succ, Nat.mod_mul_right_mod]
-      split_ifs
-      · congr 1; rw [ihd r' x, ← hmod2, ← ihd r' (x % 2 ^ (d' + 1))]
-      · congr 1; rw [ihd l' x, ← hmod2, ← ihd l' (x % 2 ^ (d' + 1))]
-
-lemma Trie.get_orAt (d : ℕ) (t : Trie) (hwf : Trie.wf d t) (a mask idx : ℕ)
-    (ha : a < 2 ^ d) (hi : idx < 2 ^ d) :
-    Trie.get d (Trie.orAt d t a mask) idx =
-      if idx = a then Trie.get d t idx ||| mask else Trie.get d t idx := by
-  induction d generalizing t a idx with
-  | zero =>
-    have ha0 : a = 0 := by omega
-    have hi0 : idx = 0 := by omega
-    subst ha0; subst hi0
-    cases t with
-    | leaf _ => simp [Trie.orAt, Trie.get]
-    | node _ _ => exact False.elim hwf
-  | succ d ih =>
-    cases t with
-    | leaf _ => exact False.elim hwf
-    | node l r =>
-      have bit_d : ∀ x < 2 ^ (d + 1), x.testBit d = decide (2 ^ d ≤ x) := by
-        intro x hx
-        rw [Nat.testBit, Nat.shiftRight_eq_div_pow]
-        have hlt : x / 2 ^ d < 2 := by rw [Nat.div_lt_iff_lt_mul (Nat.two_pow_pos d)]; omega
-        by_cases hge : 2 ^ d ≤ x
-        · have hq : x / 2 ^ d = 1 := by
-            have := Nat.div_le_div_right (c := 2 ^ d) hge
-            rw [Nat.div_self (Nat.two_pow_pos d)] at this; omega
-          rw [hq]; simp [hge]
-        · have hq : x / 2 ^ d = 0 := Nat.div_eq_of_lt (by omega)
-          rw [hq]; simp [hge]
-      simp only [Trie.orAt]
-      by_cases hab : a.testBit d = true <;> by_cases hib : idx.testBit d = true
-      · simp only [hab, hib, ↓reduceIte, Trie.get]
-        rw [Trie.orAt_mod d r a mask, Trie.get_mod d (Trie.orAt d r (a % 2 ^ d) mask) idx,
-            ih r hwf.2 (a % 2 ^ d) (idx % 2 ^ d) (Nat.mod_lt _ (Nat.two_pow_pos d)) (Nat.mod_lt _ (Nat.two_pow_pos d)),
-            ← Trie.get_mod d r idx]
-        have h1 := decide_eq_true_iff.mp ((bit_d a ha).symm.trans hab)
-        have h2 := decide_eq_true_iff.mp ((bit_d idx hi).symm.trans hib)
-        have heq_iff : idx % 2 ^ d = a % 2 ^ d ↔ idx = a := by
-          rw [Nat.mod_eq_sub_mod h1, Nat.mod_eq_of_lt (by omega : a - 2 ^ d < 2 ^ d),
-              Nat.mod_eq_sub_mod h2, Nat.mod_eq_of_lt (by omega : idx - 2 ^ d < 2 ^ d)]
-          omega
-        simp [heq_iff]
-      · simp only [hab, hib, Bool.false_eq_true, ↓reduceIte, Trie.get]
-        have hne : idx ≠ a := fun h => hib (h ▸ hab)
-        simp [hne]
-      · simp only [hab, hib, Bool.false_eq_true, ↓reduceIte, Trie.get]
-        have hne : idx ≠ a := fun h => hab (h ▸ hib)
-        simp [hne]
-      · simp only [hab, hib, Bool.false_eq_true, ↓reduceIte, Trie.get]
-        rw [Trie.orAt_mod d l a mask, Trie.get_mod d (Trie.orAt d l (a % 2 ^ d) mask) idx,
-            ih l hwf.1 (a % 2 ^ d) (idx % 2 ^ d) (Nat.mod_lt _ (Nat.two_pow_pos d)) (Nat.mod_lt _ (Nat.two_pow_pos d)),
-            ← Trie.get_mod d l idx]
-        have h1 : a < 2 ^ d := by
-          have := (bit_d a ha).symm.trans (Bool.eq_false_iff.mpr hab)
-          exact Nat.not_le.mp (decide_eq_false_iff_not.mp this)
-        have h2 : idx < 2 ^ d := by
-          have := (bit_d idx hi).symm.trans (Bool.eq_false_iff.mpr hib)
-          exact Nat.not_le.mp (decide_eq_false_iff_not.mp this)
-        rw [Nat.mod_eq_of_lt h1, Nat.mod_eq_of_lt h2]
-
-lemma wf_forbAddEdge {t : Trie} (hwf : Trie.wf 6 t) (i j : ℕ) :
-    Trie.wf 6 (forbAddEdge t i j) :=
-  Trie.wf_orAt 6 _ j (1 <<< i) (Trie.wf_orAt 6 t i (1 <<< j) hwf)
-
-lemma forbGet_addEdge {t : Trie} (hwf : Trie.wf 6 t) {i j a b : ℕ} (hi : i < 64) (hj : j < 64) (ha : a < 64) :
+lemma forbGet_addEdge {t : Trie} {i j a b : ℕ} (hi : i < 64) (hj : j < 64) (hb : b < 64) :
     ((forbGet (forbAddEdge t i j) a).testBit b = true) ↔
       ((forbGet t a).testBit b = true ∨ (a = i ∧ b = j) ∨ (a = j ∧ b = i)) := by
-  unfold forbGet forbAddEdge
-  rw [Trie.get_orAt 6 _ (Trie.wf_orAt 6 t i (1 <<< j) hwf) j (1 <<< i) a hj ha,
-      Trie.get_orAt 6 _ hwf i (1 <<< j) a hi ha]
-  have bit_pow : ∀ x y : ℕ, ((1 <<< x).testBit y = true) ↔ y = x := by
-    intro x y; rw [Nat.testBit_shiftLeft]
-    by_cases h : x ≤ y
-    · simp only [h, decide_true, Bool.true_and, testBit_one_iff, decide_eq_true_eq]
-      omega
-    · simp [h]; omega
-  split_ifs with h1 h2 h3
-  · subst h1 h2; simp only [Nat.testBit_or, Bool.or_eq_true, bit_pow]; tauto
-  · subst h1; simp only [Nat.testBit_or, Bool.or_eq_true, bit_pow]; tauto
-  · subst h3; simp only [Nat.testBit_or, Bool.or_eq_true, bit_pow]; tauto
-  · simp [h1, h3]
-
-lemma Trie.wf_orWith (d : ℕ) (f : ℕ → ℕ) (base : ℕ) (t : Trie) (hwf : Trie.wf d t) :
-    Trie.wf d (Trie.orWith d f base t) := by
-  induction d generalizing base t with
-  | zero =>
-    cases t with
-    | leaf _ => trivial
-    | node _ _ => exact False.elim hwf
-  | succ d ih =>
-    cases t with
-    | leaf _ => exact False.elim hwf
-    | node l r => exact ⟨ih base l hwf.1, ih (base + 2 ^ d) r hwf.2⟩
-
-lemma Trie.get_orWith (d : ℕ) (f : ℕ → ℕ) (base : ℕ) (t : Trie) (hwf : Trie.wf d t)
-    (idx : ℕ) (hi : idx < 2 ^ d) :
-    Trie.get d (Trie.orWith d f base t) idx = Trie.get d t idx ||| f (base + idx) := by
-  induction d generalizing base t idx with
-  | zero =>
-    have hi0 : idx = 0 := by omega
-    subst hi0
-    cases t with
-    | leaf _ => rfl
-    | node _ _ => exact False.elim hwf
-  | succ d ih =>
-    cases t with
-    | leaf _ => exact False.elim hwf
-    | node l r =>
-      have bit_d : idx.testBit d = decide (2 ^ d ≤ idx) := by
-        rw [Nat.testBit, Nat.shiftRight_eq_div_pow]
-        have hlt : idx / 2 ^ d < 2 := by rw [Nat.div_lt_iff_lt_mul (Nat.two_pow_pos d)]; omega
-        by_cases hge : 2 ^ d ≤ idx
-        · have hq : idx / 2 ^ d = 1 := by
-            have := Nat.div_le_div_right (c := 2 ^ d) hge
-            rw [Nat.div_self (Nat.two_pow_pos d)] at this; omega
-          rw [hq]; simp [hge]
-        · have hq : idx / 2 ^ d = 0 := Nat.div_eq_of_lt (by omega)
-          rw [hq]; simp [hge]
-      simp only [Trie.orWith, Trie.get]
-      by_cases hib : idx.testBit d = true
-      · simp only [hib, ↓reduceIte]
-        have hge : 2 ^ d ≤ idx := decide_eq_true_iff.mp (bit_d.symm.trans hib)
-        rw [Trie.get_mod d (Trie.orWith d f (base + 2 ^ d) r) idx,
-            ih (base + 2 ^ d) r hwf.2 (idx % 2 ^ d) (Nat.mod_lt _ (Nat.two_pow_pos d)),
-            ← Trie.get_mod d r idx]
-        have hmod : idx % 2 ^ d = idx - 2 ^ d := by
-          rw [Nat.mod_eq_sub_mod hge, Nat.mod_eq_of_lt (by omega)]
-        rw [hmod, show base + 2 ^ d + (idx - 2 ^ d) = base + idx by omega]
-      · simp only [hib, Bool.false_eq_true, ↓reduceIte]
-        have hlt : idx < 2 ^ d :=
-          Nat.not_le.mp (decide_eq_false_iff_not.mp (bit_d.symm.trans (Bool.eq_false_iff.mpr hib)))
-        rw [Trie.get_mod d (Trie.orWith d f base l) idx,
-            ih base l hwf.1 (idx % 2 ^ d) (Nat.mod_lt _ (Nat.two_pow_pos d)),
-            ← Trie.get_mod d l idx, Nat.mod_eq_of_lt hlt]
+  rw [forbGet_bit _ _ _ hb, forbGet_bit _ _ _ hb]
+  unfold forbAddEdge
+  simp only [Nat.testBit_or, Bool.or_eq_true, Nat.shiftLeft_eq, Nat.one_mul,
+    Nat.testBit_two_pow, decide_eq_true_eq]
+  rw [or_assoc]
+  exact or_congr Iff.rfl (or_congr (by omega) (by omega))
 
 /-! ## 3b. Analytic `m = 1` (`ℓ = 2k + 3`) 1-Ext Pair & Chord Rules -/
 
@@ -986,9 +797,9 @@ private lemma hasCycleIn_two_ext_parallel {V : Type*} [DecidableEq V] {G : Simpl
     by_cases h1 : t.val < L1
     · have hst : (step t).val = t.val + 1 := by rw [hst_val, Nat.mod_eq_of_lt (by omega)]
       have hc1 : c t = f ⟨(a + g1 + t.val) % ℓ, Nat.mod_lt _ (by omega)⟩ := by
-        dsimp only [c]; rw [if_pos (by omega)]
+        dsimp only [c]; rw [ite_eq_left (by omega)]
       have hc2 : c (step t) = f ⟨(a + g1 + (t.val + 1)) % ℓ, Nat.mod_lt _ (by omega)⟩ := by
-        dsimp only [c]; rw [if_pos (by omega)]; congr 1; apply Fin.ext; dsimp only; rw [hst]
+        dsimp only [c]; rw [ite_eq_left (by omega)]; congr 1; apply Fin.ext; dsimp only; rw [hst]
       rw [hc1, hc2]
       have hstep_eq : step (⟨(a + g1 + t.val) % ℓ, Nat.mod_lt _ (by omega)⟩ : Fin ℓ) =
           ⟨(a + g1 + (t.val + 1)) % ℓ, Nat.mod_lt _ (by omega)⟩ := by
@@ -997,23 +808,23 @@ private lemma hasCycleIn_two_ext_parallel {V : Type*} [DecidableEq V] {G : Simpl
     · by_cases h2 : t.val = L1
       · have hst : (step t).val = L1 + 1 := by rw [hst_val, h2, Nat.mod_eq_of_lt (by omega)]
         have hc1 : c t = f ⟨(a + d) % ℓ, Nat.mod_lt _ (by omega)⟩ := by
-          dsimp only [c]; rw [if_pos (by omega)]; congr 1; apply Fin.ext; dsimp only; congr 1; omega
+          dsimp only [c]; rw [ite_eq_left (by omega)]; congr 1; apply Fin.ext; dsimp only; congr 1; omega
         have hc2 : c (step t) = z := by
-          dsimp only [c]; rw [if_neg (by omega), if_pos hst]
+          dsimp only [c]; rw [ite_eq_right (by omega), ite_eq_left hst]
         rw [hc1, hc2]; exact hz1.symm
       · by_cases h3 : t.val = L1 + 1
         · have hst : (step t).val = L1 + 2 := by rw [hst_val, h3, Nat.mod_eq_of_lt (by omega)]
-          have hc1 : c t = z := by dsimp only [c]; rw [if_neg (by omega), if_pos h3]
+          have hc1 : c t = z := by dsimp only [c]; rw [ite_eq_right (by omega), ite_eq_left h3]
           have hc2 : c (step t) = f ⟨(a + d + g2) % ℓ, Nat.mod_lt _ (by omega)⟩ := by
-            dsimp only [c]; rw [if_neg (by omega), if_neg (by omega), if_pos (by omega)]
+            dsimp only [c]; rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_left (by omega)]
             congr 1; apply Fin.ext; dsimp only; rw [hst]; simp
           rw [hc1, hc2]; exact hz2
         · by_cases h4 : t.val < L1 + L2 + 2
           · have hst : (step t).val = t.val + 1 := by rw [hst_val, Nat.mod_eq_of_lt (by omega)]
             have hc1 : c t = f ⟨(a + d + g2 + (t.val - (L1 + 2))) % ℓ, Nat.mod_lt _ (by omega)⟩ := by
-              dsimp only [c]; rw [if_neg (by omega), if_neg (by omega), if_pos (by omega)]
+              dsimp only [c]; rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_left (by omega)]
             have hc2 : c (step t) = f ⟨(a + d + g2 + (t.val + 1 - (L1 + 2))) % ℓ, Nat.mod_lt _ (by omega)⟩ := by
-              dsimp only [c]; rw [if_neg (by omega), if_neg (by omega), if_pos (by omega)]
+              dsimp only [c]; rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_left (by omega)]
               congr 1; apply Fin.ext; dsimp only; rw [hst]
             rw [hc1, hc2]
             have hstep_eq : step (⟨(a + d + g2 + (t.val - (L1 + 2))) % ℓ, Nat.mod_lt _ (by omega)⟩ : Fin ℓ) =
@@ -1023,18 +834,18 @@ private lemma hasCycleIn_two_ext_parallel {V : Type*} [DecidableEq V] {G : Simpl
           · by_cases h5 : t.val = L1 + L2 + 2
             · have hst : (step t).val = L1 + L2 + 3 := by rw [hst_val, h5, Nat.mod_eq_of_lt (by omega)]
               have hc1 : c t = f ⟨a, ha⟩ := by
-                dsimp only [c]; rw [if_neg (by omega), if_neg (by omega), if_pos (by omega)]
+                dsimp only [c]; rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_left (by omega)]
                 congr 1; apply Fin.ext; dsimp only
                 rw [show a + d + g2 + (t.val - (L1 + 2)) = a + ℓ by omega, Nat.add_mod_right, Nat.mod_eq_of_lt ha]
               have hc2 : c (step t) = w := by
-                dsimp only [c]; rw [if_neg (by omega), if_neg (by omega), if_neg (by omega)]
+                dsimp only [c]; rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega)]
               rw [hc1, hc2]; exact hw1.symm
             · have h6 : t.val = 2 * k := by omega
               have hst : (step t).val = 0 := by rw [hst_val, h6, Nat.mod_self]
               have hc1 : c t = w := by
-                dsimp only [c]; rw [if_neg (by omega), if_neg (by omega), if_neg (by omega)]
+                dsimp only [c]; rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega)]
               have hc2 : c (step t) = f ⟨(a + g1) % ℓ, Nat.mod_lt _ (by omega)⟩ := by
-                dsimp only [c]; rw [if_pos (by omega)]; congr 1; apply Fin.ext; dsimp only; rw [hst, Nat.add_zero]
+                dsimp only [c]; rw [ite_eq_left (by omega)]; congr 1; apply Fin.ext; dsimp only; rw [hst, Nat.add_zero]
               rw [hc1, hc2]; exact hw2
 
 private lemma hasCycleIn_two_ext_cross {V : Type*} [DecidableEq V] {G : SimpleGraph V} {S : Finset V}
@@ -1103,9 +914,9 @@ private lemma hasCycleIn_two_ext_cross {V : Type*} [DecidableEq V] {G : SimpleGr
     by_cases h1 : t.val < L1
     · have hst : (step t).val = t.val + 1 := by rw [hst_val, Nat.mod_eq_of_lt (by omega)]
       have hc1 : c t = f ⟨(p + t.val) % ℓ, Nat.mod_lt _ (by omega)⟩ := by
-        dsimp only [c]; rw [if_pos (by omega)]
+        dsimp only [c]; rw [ite_eq_left (by omega)]
       have hc2 : c (step t) = f ⟨(p + (t.val + 1)) % ℓ, Nat.mod_lt _ (by omega)⟩ := by
-        dsimp only [c]; rw [if_pos (by omega)]; congr 1; apply Fin.ext; dsimp only; rw [hst]
+        dsimp only [c]; rw [ite_eq_left (by omega)]; congr 1; apply Fin.ext; dsimp only; rw [hst]
       rw [hc1, hc2]
       have hstep_eq : step (⟨(p + t.val) % ℓ, Nat.mod_lt _ (by omega)⟩ : Fin ℓ) =
           ⟨(p + (t.val + 1)) % ℓ, Nat.mod_lt _ (by omega)⟩ := by
@@ -1114,22 +925,22 @@ private lemma hasCycleIn_two_ext_cross {V : Type*} [DecidableEq V] {G : SimpleGr
     · by_cases h2 : t.val = L1
       · have hst : (step t).val = L1 + 1 := by rw [hst_val, h2, Nat.mod_eq_of_lt (by omega)]
         have hc1 : c t = f ⟨(p + (d - g1)) % ℓ, Nat.mod_lt _ (by omega)⟩ := by
-          dsimp only [c]; rw [if_pos (by omega)]; congr 1; apply Fin.ext; dsimp only; rw [h2]
-        have hc2 : c (step t) = w := by dsimp only [c]; rw [if_neg (by omega), if_pos hst]
+          dsimp only [c]; rw [ite_eq_left (by omega)]; congr 1; apply Fin.ext; dsimp only; rw [h2]
+        have hc2 : c (step t) = w := by dsimp only [c]; rw [ite_eq_right (by omega), ite_eq_left hst]
         rw [hc1, hc2]; exact hw1.symm
       · by_cases h3 : t.val = L1 + 1
         · have hst : (step t).val = L1 + 2 := by rw [hst_val, h3, Nat.mod_eq_of_lt (by omega)]
-          have hc1 : c t = w := by dsimp only [c]; rw [if_neg (by omega), if_pos h3]
+          have hc1 : c t = w := by dsimp only [c]; rw [ite_eq_right (by omega), ite_eq_left h3]
           have hc2 : c (step t) = f ⟨(p + (ℓ - g2)) % ℓ, Nat.mod_lt _ (by omega)⟩ := by
-            dsimp only [c]; rw [if_neg (by omega), if_neg (by omega), if_pos (by omega)]
+            dsimp only [c]; rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_left (by omega)]
             congr 1; apply Fin.ext; dsimp only; rw [hst]; simp
           rw [hc1, hc2]; exact hw2
         · by_cases h4 : t.val < L1 + L2 + 2
           · have hst : (step t).val = t.val + 1 := by rw [hst_val, Nat.mod_eq_of_lt (by omega)]
             have hc1 : c t = f ⟨(p + (ℓ - g2 - (t.val - (L1 + 2)))) % ℓ, Nat.mod_lt _ (by omega)⟩ := by
-              dsimp only [c]; rw [if_neg (by omega), if_neg (by omega), if_pos (by omega)]
+              dsimp only [c]; rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_left (by omega)]
             have hc2 : c (step t) = f ⟨(p + (ℓ - g2 - (t.val + 1 - (L1 + 2)))) % ℓ, Nat.mod_lt _ (by omega)⟩ := by
-              dsimp only [c]; rw [if_neg (by omega), if_neg (by omega), if_pos (by omega)]
+              dsimp only [c]; rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_left (by omega)]
               congr 1; apply Fin.ext; dsimp only; rw [hst]
             rw [hc1, hc2]
             have hstep_eq : step (⟨(p + (ℓ - g2 - (t.val + 1 - (L1 + 2)))) % ℓ, Nat.mod_lt _ (by omega)⟩ : Fin ℓ) =
@@ -1139,17 +950,17 @@ private lemma hasCycleIn_two_ext_cross {V : Type*} [DecidableEq V] {G : SimpleGr
           · by_cases h5 : t.val = L1 + L2 + 2
             · have hst : (step t).val = L1 + L2 + 3 := by rw [hst_val, h5, Nat.mod_eq_of_lt (by omega)]
               have hc1 : c t = f ⟨(p + d) % ℓ, Nat.mod_lt _ (by omega)⟩ := by
-                dsimp only [c]; rw [if_neg (by omega), if_neg (by omega), if_pos (by omega)]
+                dsimp only [c]; rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_left (by omega)]
                 congr 1; apply Fin.ext; dsimp only; congr 1; omega
               have hc2 : c (step t) = z := by
-                dsimp only [c]; rw [if_neg (by omega), if_neg (by omega), if_neg (by omega)]
+                dsimp only [c]; rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega)]
               rw [hc1, hc2]; exact hz2.symm
             · have h6 : t.val = 2 * k := by omega
               have hst : (step t).val = 0 := by rw [hst_val, h6, Nat.mod_self]
               have hc1 : c t = z := by
-                dsimp only [c]; rw [if_neg (by omega), if_neg (by omega), if_neg (by omega)]
+                dsimp only [c]; rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega)]
               have hc2 : c (step t) = f ⟨p, hp⟩ := by
-                dsimp only [c]; rw [if_pos (by omega)]; congr 1; apply Fin.ext; dsimp only
+                dsimp only [c]; rw [ite_eq_left (by omega)]; congr 1; apply Fin.ext; dsimp only
                 rw [hst, Nat.add_zero, Nat.mod_eq_of_lt hp]
               rw [hc1, hc2]; exact hz1
 
@@ -1252,9 +1063,9 @@ private lemma hasCycleIn_one_ext_chord_parallel {V : Type*} [DecidableEq V] {G :
     by_cases h1 : t.val < L1
     · have hst : (step t).val = t.val + 1 := by rw [hst_val, Nat.mod_eq_of_lt (by omega)]
       have hc1 : c t = f ⟨(a + g1 + t.val) % ℓ, Nat.mod_lt _ (by omega)⟩ := by
-        dsimp only [c]; rw [if_pos (by omega)]
+        dsimp only [c]; rw [ite_eq_left (by omega)]
       have hc2 : c (step t) = f ⟨(a + g1 + (t.val + 1)) % ℓ, Nat.mod_lt _ (by omega)⟩ := by
-        dsimp only [c]; rw [if_pos (by omega)]; congr 1; apply Fin.ext; dsimp only; rw [hst]
+        dsimp only [c]; rw [ite_eq_left (by omega)]; congr 1; apply Fin.ext; dsimp only; rw [hst]
       rw [hc1, hc2]
       have hstep_eq : step (⟨(a + g1 + t.val) % ℓ, Nat.mod_lt _ (by omega)⟩ : Fin ℓ) =
           ⟨(a + g1 + (t.val + 1)) % ℓ, Nat.mod_lt _ (by omega)⟩ := by
@@ -1263,17 +1074,17 @@ private lemma hasCycleIn_one_ext_chord_parallel {V : Type*} [DecidableEq V] {G :
     · by_cases h2 : t.val = L1
       · have hst : (step t).val = L1 + 1 := by rw [hst_val, h2, Nat.mod_eq_of_lt (by omega)]
         have hc1 : c t = f ⟨(a + d) % ℓ, Nat.mod_lt _ (by omega)⟩ := by
-          dsimp only [c]; rw [if_pos (by omega)]; congr 1; apply Fin.ext; dsimp only; congr 1; omega
+          dsimp only [c]; rw [ite_eq_left (by omega)]; congr 1; apply Fin.ext; dsimp only; congr 1; omega
         have hc2 : c (step t) = f ⟨(a + d + g2) % ℓ, Nat.mod_lt _ (by omega)⟩ := by
-          dsimp only [c]; rw [if_neg (by omega), if_pos (by omega)]
+          dsimp only [c]; rw [ite_eq_right (by omega), ite_eq_left (by omega)]
           congr 1; apply Fin.ext; dsimp only; rw [hst]; simp
         rw [hc1, hc2]; exact hch
       · by_cases h3 : t.val < L1 + L2 + 1
         · have hst : (step t).val = t.val + 1 := by rw [hst_val, Nat.mod_eq_of_lt (by omega)]
           have hc1 : c t = f ⟨(a + d + g2 + (t.val - (L1 + 1))) % ℓ, Nat.mod_lt _ (by omega)⟩ := by
-            dsimp only [c]; rw [if_neg (by omega), if_pos (by omega)]
+            dsimp only [c]; rw [ite_eq_right (by omega), ite_eq_left (by omega)]
           have hc2 : c (step t) = f ⟨(a + d + g2 + (t.val + 1 - (L1 + 1))) % ℓ, Nat.mod_lt _ (by omega)⟩ := by
-            dsimp only [c]; rw [if_neg (by omega), if_pos (by omega)]; congr 1; apply Fin.ext; dsimp only; rw [hst]
+            dsimp only [c]; rw [ite_eq_right (by omega), ite_eq_left (by omega)]; congr 1; apply Fin.ext; dsimp only; rw [hst]
           rw [hc1, hc2]
           have hstep_eq : step (⟨(a + d + g2 + (t.val - (L1 + 1))) % ℓ, Nat.mod_lt _ (by omega)⟩ : Fin ℓ) =
               ⟨(a + d + g2 + (t.val + 1 - (L1 + 1))) % ℓ, Nat.mod_lt _ (by omega)⟩ := by
@@ -1282,16 +1093,16 @@ private lemma hasCycleIn_one_ext_chord_parallel {V : Type*} [DecidableEq V] {G :
         · by_cases h4 : t.val = L1 + L2 + 1
           · have hst : (step t).val = L1 + L2 + 2 := by rw [hst_val, h4, Nat.mod_eq_of_lt (by omega)]
             have hc1 : c t = f ⟨a, ha⟩ := by
-              dsimp only [c]; rw [if_neg (by omega), if_pos (by omega)]
+              dsimp only [c]; rw [ite_eq_right (by omega), ite_eq_left (by omega)]
               congr 1; apply Fin.ext; dsimp only
               rw [show a + d + g2 + (t.val - (L1 + 1)) = a + ℓ by omega, Nat.add_mod_right, Nat.mod_eq_of_lt ha]
-            have hc2 : c (step t) = w := by dsimp only [c]; rw [if_neg (by omega), if_neg (by omega)]
+            have hc2 : c (step t) = w := by dsimp only [c]; rw [ite_eq_right (by omega), ite_eq_right (by omega)]
             rw [hc1, hc2]; exact hw1.symm
           · have h5 : t.val = 2 * k := by omega
             have hst : (step t).val = 0 := by rw [hst_val, h5, Nat.mod_self]
-            have hc1 : c t = w := by dsimp only [c]; rw [if_neg (by omega), if_neg (by omega)]
+            have hc1 : c t = w := by dsimp only [c]; rw [ite_eq_right (by omega), ite_eq_right (by omega)]
             have hc2 : c (step t) = f ⟨(a + g1) % ℓ, Nat.mod_lt _ (by omega)⟩ := by
-              dsimp only [c]; rw [if_pos (by omega)]; congr 1; apply Fin.ext; dsimp only; rw [hst, Nat.add_zero]
+              dsimp only [c]; rw [ite_eq_left (by omega)]; congr 1; apply Fin.ext; dsimp only; rw [hst, Nat.add_zero]
             rw [hc1, hc2]; exact hw2
 
 private lemma hasCycleIn_one_ext_chord_cross {V : Type*} [DecidableEq V] {G : SimpleGraph V} {S : Finset V}
@@ -1346,9 +1157,9 @@ private lemma hasCycleIn_one_ext_chord_cross {V : Type*} [DecidableEq V] {G : Si
     by_cases h1 : t.val < L1
     · have hst : (step t).val = t.val + 1 := by rw [hst_val, Nat.mod_eq_of_lt (by omega)]
       have hc1 : c t = f ⟨(p + t.val) % ℓ, Nat.mod_lt _ (by omega)⟩ := by
-        dsimp only [c]; rw [if_pos (by omega)]
+        dsimp only [c]; rw [ite_eq_left (by omega)]
       have hc2 : c (step t) = f ⟨(p + (t.val + 1)) % ℓ, Nat.mod_lt _ (by omega)⟩ := by
-        dsimp only [c]; rw [if_pos (by omega)]; congr 1; apply Fin.ext; dsimp only; rw [hst]
+        dsimp only [c]; rw [ite_eq_left (by omega)]; congr 1; apply Fin.ext; dsimp only; rw [hst]
       rw [hc1, hc2]
       have hstep_eq : step (⟨(p + t.val) % ℓ, Nat.mod_lt _ (by omega)⟩ : Fin ℓ) =
           ⟨(p + (t.val + 1)) % ℓ, Nat.mod_lt _ (by omega)⟩ := by
@@ -1357,22 +1168,22 @@ private lemma hasCycleIn_one_ext_chord_cross {V : Type*} [DecidableEq V] {G : Si
     · by_cases h2 : t.val = L1
       · have hst : (step t).val = L1 + 1 := by rw [hst_val, h2, Nat.mod_eq_of_lt (by omega)]
         have hc1 : c t = f ⟨(p + (d - g1)) % ℓ, Nat.mod_lt _ (by omega)⟩ := by
-          dsimp only [c]; rw [if_pos (by omega)]; congr 1; apply Fin.ext; dsimp only; rw [h2]
-        have hc2 : c (step t) = w := by dsimp only [c]; rw [if_neg (by omega), if_pos hst]
+          dsimp only [c]; rw [ite_eq_left (by omega)]; congr 1; apply Fin.ext; dsimp only; rw [h2]
+        have hc2 : c (step t) = w := by dsimp only [c]; rw [ite_eq_right (by omega), ite_eq_left hst]
         rw [hc1, hc2]; exact hw1.symm
       · by_cases h3 : t.val = L1 + 1
         · have hst : (step t).val = L1 + 2 := by rw [hst_val, h3, Nat.mod_eq_of_lt (by omega)]
-          have hc1 : c t = w := by dsimp only [c]; rw [if_neg (by omega), if_pos h3]
+          have hc1 : c t = w := by dsimp only [c]; rw [ite_eq_right (by omega), ite_eq_left h3]
           have hc2 : c (step t) = f ⟨(p + (ℓ - g2)) % ℓ, Nat.mod_lt _ (by omega)⟩ := by
-            dsimp only [c]; rw [if_neg (by omega), if_neg (by omega)]
+            dsimp only [c]; rw [ite_eq_right (by omega), ite_eq_right (by omega)]
             congr 1; apply Fin.ext; dsimp only; rw [hst]; simp
           rw [hc1, hc2]; exact hw2
         · by_cases h4 : t.val < 2 * k
           · have hst : (step t).val = t.val + 1 := by rw [hst_val, Nat.mod_eq_of_lt (by omega)]
             have hc1 : c t = f ⟨(p + (ℓ - g2 - (t.val - (L1 + 2)))) % ℓ, Nat.mod_lt _ (by omega)⟩ := by
-              dsimp only [c]; rw [if_neg (by omega), if_neg (by omega)]
+              dsimp only [c]; rw [ite_eq_right (by omega), ite_eq_right (by omega)]
             have hc2 : c (step t) = f ⟨(p + (ℓ - g2 - (t.val + 1 - (L1 + 2)))) % ℓ, Nat.mod_lt _ (by omega)⟩ := by
-              dsimp only [c]; rw [if_neg (by omega), if_neg (by omega)]; congr 1; apply Fin.ext; dsimp only; rw [hst]
+              dsimp only [c]; rw [ite_eq_right (by omega), ite_eq_right (by omega)]; congr 1; apply Fin.ext; dsimp only; rw [hst]
             rw [hc1, hc2]
             have hstep_eq : step (⟨(p + (ℓ - g2 - (t.val + 1 - (L1 + 2)))) % ℓ, Nat.mod_lt _ (by omega)⟩ : Fin ℓ) =
                 ⟨(p + (ℓ - g2 - (t.val - (L1 + 2)))) % ℓ, Nat.mod_lt _ (by omega)⟩ := by
@@ -1381,10 +1192,10 @@ private lemma hasCycleIn_one_ext_chord_cross {V : Type*} [DecidableEq V] {G : Si
           · have h5 : t.val = 2 * k := by omega
             have hst : (step t).val = 0 := by rw [hst_val, h5, Nat.mod_self]
             have hc1 : c t = f ⟨(p + d) % ℓ, Nat.mod_lt _ (by omega)⟩ := by
-              dsimp only [c]; rw [if_neg (by omega), if_neg (by omega)]
+              dsimp only [c]; rw [ite_eq_right (by omega), ite_eq_right (by omega)]
               congr 1; apply Fin.ext; dsimp only; congr 1; omega
             have hc2 : c (step t) = f ⟨p, hp⟩ := by
-              dsimp only [c]; rw [if_pos (by omega)]; congr 1; apply Fin.ext; dsimp only
+              dsimp only [c]; rw [ite_eq_left (by omega)]; congr 1; apply Fin.ext; dsimp only
               rw [hst, Nat.add_zero, Nat.mod_eq_of_lt hp]
             rw [hc1, hc2]; exact hch.symm
 
@@ -1460,7 +1271,6 @@ private lemma hasCycleIn_one_ext_chord_cross_rev {V : Type*} [DecidableEq V] {G 
 can be adjacent to both `f a` and `f b` when `(forbGet t a).testBit b = true`. -/
 def ForbSound {V : Type*} (G : SimpleGraph V) {ℓ : ℕ} (f : Fin ℓ → V)
     (U_rem : Finset V) (t : Trie) : Prop :=
-  Trie.wf 6 t ∧
   ∀ z ∈ U_rem, ∀ (a b : Fin ℓ), (forbGet t a.val).testBit b.val = true →
     ¬ (G.Adj z (f a) ∧ G.Adj z (f b))
 
@@ -1484,10 +1294,10 @@ lemma buildForb0_sound {V : Type*} [DecidableEq V] {G : SimpleGraph V} {S U_rem 
       rw [addEvenGapsFor]
       apply ih (by omega)
       split_ifs with hc2
-      · refine ⟨wf_forbAddEdge ht.1 _ _, fun z hz a b hbit ⟨hza, hzb⟩ => ?_⟩
-        rw [forbGet_addEdge ht.1 (by omega) (lt_of_lt_of_le (Nat.mod_lt _ hℓpos) hℓ64) (by omega)] at hbit
+      · intro z hz a b hbit ⟨hza, hzb⟩
+        rw [forbGet_addEdge (by omega) (lt_of_lt_of_le (Nat.mod_lt _ hℓpos) hℓ64) (by omega)] at hbit
         rcases hbit with hold | ⟨rfl, hbeq⟩ | ⟨haeq, rfl⟩
-        · exact ht.2 z hz a b hold ⟨hza, hzb⟩
+        · exact ht z hz a b hold ⟨hza, hzb⟩
         · have hcyc := exterior_even_gap_cycle hk hm hf_inj hf_mem hf_adj (hU_sub hz) (hU_disj z hz)
             hc2 hc hza hzb hbeq.symm
           have hlen : ℓ - 2 * (c + 1) + 2 = 2 * (k + m + 1 - (c + 1)) + 1 := by omega
@@ -1508,9 +1318,9 @@ lemma buildForb0_sound {V : Type*} [DecidableEq V] {G : SimpleGraph V} {S U_rem 
       intro hn t ht
       rw [buildForb0Aux]
       exact ih (by omega) _ (hadd_sound n (by omega) (m + 1) le_rfl t ht)
-  apply haux_sound ℓ le_rfl (Trie.zero 6)
-  refine ⟨Trie.wf_zero 6, fun z _ a b hbit => ?_⟩
-  simp [forbGet, Trie.get_zero] at hbit
+  apply haux_sound ℓ le_rfl (⟨0⟩)
+  intro z _ a b hbit
+  simp [forbGet] at hbit
 
 lemma rimEdge_sound {V : Type*} {G : SimpleGraph V} {ℓ : ℕ}
     {f : Fin ℓ → V} (hf_adj : ∀ i, G.Adj (f i) (f (step i)))
@@ -1553,10 +1363,10 @@ lemma checkPairWits_sound {V : Type*} [DecidableEq V] {G : SimpleGraph V} {S U_r
     · simp only [Bool.and_eq_true, decide_eq_true_eq] at hcond
       obtain ⟨⟨hi, hj⟩, harc⟩ := hcond
       apply ih _ hok
-      refine ⟨wf_forbAddEdge ht.1 i j, fun z hz a b hbit ⟨hza, hzb⟩ => ?_⟩
-      rw [forbGet_addEdge ht.1 (by omega) (by omega) (by omega)] at hbit
+      intro z hz a b hbit ⟨hza, hzb⟩
+      rw [forbGet_addEdge (by omega) (by omega) (by omega)] at hbit
       rcases hbit with hold | ⟨hai, hbj⟩ | ⟨haj, hbi⟩
-      · exact ht.2 z hz a b hold ⟨hza, hzb⟩
+      · exact ht z hz a b hold ⟨hza, hzb⟩
       · -- `z` is adjacent to `f i` and `f j`: construct `w' = Fin.snoc w z`!
         let s := pinned.length
         let w' : Fin (s + 1) → V := fun e => if h : e.val < s then w ⟨e.val, h⟩ else z
@@ -1635,7 +1445,6 @@ lemma checkPairWits_sound {V : Type*} [DecidableEq V] {G : SimpleGraph V} {S U_r
         exact hno (L / 2) (by omega) (by omega) hcyc
 
 def ChordForbSound {V : Type*} (G : SimpleGraph V) {ℓ : ℕ} (f : Fin ℓ → V) (t : Trie) : Prop :=
-  Trie.wf 6 t ∧
   ∀ (a b : Fin ℓ), (forbGet t a.val).testBit b.val = true →
     ¬ G.Adj (f a) (f b) ∧ a ≠ b ∧ step a ≠ b ∧ step b ≠ a
 
@@ -1699,10 +1508,10 @@ lemma checkChordWits_sound {V : Type*} [DecidableEq V] {G : SimpleGraph V} {S : 
           · rw [hlast, Nat.mod_self] at this
             rcases hnotwrap with h0 | h1 <;> omega
           · rw [Nat.mod_eq_of_lt (by omega)] at this; omega
-      refine ⟨wf_forbAddEdge ht.1 i j, fun a b hbit => ?_⟩
-      rw [forbGet_addEdge ht.1 (by omega) (by omega) (by omega)] at hbit
+      intro a b hbit
+      rw [forbGet_addEdge (by omega) (by omega) (by omega)] at hbit
       rcases hbit with hold | ⟨hai, hbj⟩ | ⟨haj, hbi⟩
-      · exact ht.2 a b hold
+      · exact ht a b hold
       · exact hnonrim a b hai hbj
       · obtain ⟨h1, h2, h3, h4⟩ := hnonrim b a hbi haj
         exact ⟨fun h => h1 h.symm, h2.symm, h4, h3⟩
@@ -1837,6 +1646,165 @@ private lemma analyticPairMaskStep_sound {V : Type*} [DecidableEq V] {G : Simple
         (by convert hza using 2; exact Fin.ext hmod_a))
     · simp at hm4
 
+private lemma pack_succ (n : ℕ) (f : ℕ → ℕ) :
+    packRows (n+1) f = 2^64 * packRows n f + f n := by
+  change (packRows n f <<< 64) + f n = _
+  rw [Nat.shiftLeft_eq, Nat.mul_comm]
+
+private lemma pack_add (n : ℕ) (f g : ℕ → ℕ) :
+    packRows n f + packRows n g = packRows n (fun i => f i + g i) := by
+  induction n with
+  | zero => rfl
+  | succ n ih => rw [pack_succ, pack_succ, pack_succ, ← ih]; ring
+
+private lemma pack_mul (n x : ℕ) (f : ℕ → ℕ) :
+    packRows n f * x = packRows n (fun i => f i * x) := by
+  induction n with
+  | zero => exact Nat.zero_mul _
+  | succ n ih => rw [pack_succ, pack_succ, ← ih]; ring
+
+private lemma pack_bit {n : ℕ} {f : ℕ → ℕ} (hf : ∀ i, f i < 2^64)
+    {a b : ℕ} (ha : a < n) (hb : b < 64) :
+    (packRows n f).testBit (64*a+b) = (f (n-1-a)).testBit b := by
+  induction n generalizing a with
+  | zero => omega
+  | succ n ih =>
+    rw [pack_succ, Nat.testBit_two_pow_mul_add _ (hf n)]
+    cases a with
+    | zero => simp [hb]
+    | succ a =>
+      rw [ite_eq_right (by omega), show 64*(a+1)+b-64 = 64*a+b by omega,
+        ih (by omega), show n+1-1-(a+1) = n-1-a by omega]
+
+private lemma pack_and (n : ℕ) (f g : ℕ → ℕ)
+    (hf : ∀ i, f i < 2^64) (hg : ∀ i, g i < 2^64) :
+    packRows n f &&& packRows n g = packRows n (fun i => f i &&& g i) := by
+  induction n with
+  | zero => simp [packRows]
+  | succ n ih =>
+    rw [pack_succ, pack_succ, pack_succ, ← ih]
+    apply Nat.eq_of_testBit_eq
+    intro j
+    rw [Nat.testBit_and, Nat.testBit_two_pow_mul_add _ (hf n) j,
+      Nat.testBit_two_pow_mul_add _ (hg n) j,
+      Nat.testBit_two_pow_mul_add _ (Nat.and_lt_two_pow (f n) (hg n)) j]
+    split <;> rw [Nat.testBit_and]
+
+private lemma broadcast_eq (x : ℕ) :
+    broadcast x = packRows 32 (fun _ => x &&& 4294967295) := by
+  change packRows 32 _ * (4294967295 &&& x) = _
+  simp only [pack_mul, Nat.one_mul, Nat.and_comm 4294967295 x]
+
+private lemma low_bit (x : ℕ) {b : ℕ} (hb : b < 32) :
+    (x &&& 4294967295).testBit b = x.testBit b := by
+  rw [Nat.testBit_and, show 4294967295 = 2^32-1 by rfl, Nat.testBit_two_pow_sub_one]
+  simp [hb]
+
+private lemma rows_bit (f : ℕ → ℕ) {a b : ℕ} (ha : a < 32) (hb : b < 32) :
+    (rows f).testBit (64*a+b) = (f a).testBit b := by
+  unfold rows
+  rw [pack_bit (fun _ => Nat.and_lt_two_pow _ (by decide : 4294967295 < 2^64)) ha (by omega),
+      low_bit _ hb, show 31-(32-1-a) = a by omega]
+
+private lemma broadcast_bit (x : ℕ) {a b : ℕ} (ha : a < 32) (hb : b < 32) :
+    (broadcast x).testBit (64*a+b) = x.testBit b := by
+  rw [broadcast_eq, pack_bit (fun _ => Nat.and_lt_two_pow _ (by decide : 4294967295 < 2^64))
+    ha (by omega), low_bit _ hb]
+
+private lemma carry_word {x : ℕ} (h : x < 2^32) :
+    (x + 4294967295) &&& 4294967296 = (if x = 0 then 0 else 1) * 4294967296 := by
+  by_cases hx : x = 0
+  · subst x; rfl
+  rw [ite_eq_right hx, Nat.one_mul]
+  apply Nat.eq_of_testBit_eq
+  intro j
+  rw [Nat.testBit_and]
+  by_cases hj : j = 32
+  · subst j
+    rw [Nat.testBit_of_two_pow_le_and_two_pow_add_one_gt (by omega) (by omega), Bool.true_and]
+  · have : (4294967296 : ℕ).testBit j = false := by
+      rw [show 4294967296 = 2^32 by rfl, Nat.testBit_two_pow]; simp [Ne.symm hj]
+    simp [this]
+
+private lemma select_bit (x y : ℕ) (f : ℕ → ℕ) {a b : ℕ} (ha : a < 32) (hb : b < 32) :
+    (selectRows (broadcast x &&& rows f) y).testBit (64*a+b) =
+      (((x &&& f a) &&& 4294967295 != 0) && y.testBit (64*a+b)) := by
+  let h := fun i => (x &&& f (31-i)) &&& 4294967295
+  have small : ∀ i, h i < 2^32 := fun _ => Nat.and_lt_two_pow _ (by decide : 4294967295 < 2^32)
+  have hand : broadcast x &&& rows f = packRows 32 h := by
+    rw [broadcast_eq, rows, pack_and _ _ _ (fun _ => Nat.and_lt_two_pow _ (by decide : 4294967295 < 2^64))
+      (fun _ => Nat.and_lt_two_pow _ (by decide : 4294967295 < 2^64))]
+    congr 1
+    funext i
+    unfold h
+    rw [Nat.and_assoc, Nat.and_left_comm 4294967295, Nat.and_self,
+      Nat.and_assoc]
+  let p := fun i => if h i = 0 then 0 else 1
+  have carry : ((broadcast x &&& rows f) + broadcast 4294967295) &&&
+      packRows 32 (fun _ => 4294967296) = packRows 32 p * 2^32 := by
+    rw [hand, broadcast_eq, pack_add, pack_and, pack_mul]
+    · congr 1
+      funext i
+      exact carry_word (small i)
+    · intro i; have := small i; rw [Nat.and_self]; omega
+    · intro; decide
+  change (((((_ &&& _) + broadcast 4294967295) &&& _) >>> 32) * 4294967295 &&& y).testBit _ = _
+  rw [carry, Nat.shiftRight_eq_div_pow, Nat.mul_div_cancel _ (Nat.two_pow_pos _), pack_mul,
+    Nat.testBit_and, pack_bit (by intro i; unfold p; split <;> decide) ha (by omega)]
+  unfold p h
+  rw [show 31-(32-1-a) = a by omega]
+  split
+  · rename_i he; simp [he]
+  · rename_i he
+    have ht : (4294967295 : ℕ).testBit b = true := by
+      rw [show 4294967295 = 2^32-1 by rfl, Nat.testBit_two_pow_sub_one]; exact decide_eq_true hb
+    simp [he, ht]
+
+private lemma gate_on {x y : ℕ} {f : ℕ → ℕ} {a b : ℕ} (ha : a < 32) (hb : b < 32)
+    (h : (selectRows (broadcast x &&& rows f) y).testBit (64*a+b) = true) :
+    x &&& f a ≠ 0 ∧ y.testBit (64*a+b) = true := by
+  rw [select_bit x y f ha hb, Bool.and_eq_true] at h
+  exact ⟨fun he => by simp [he] at h, h.2⟩
+
+private lemma gate_bit {x i : ℕ} (h : x &&& (1 <<< i) ≠ 0) : x.testBit i = true := by
+  obtain ⟨j, hj, hij⟩ := testBit_and_ne_zero h
+  rwa [← (testBit_pow_one_iff i j).mp hij]
+
+private lemma parallel_sound {ℓ A arc g1 g2 a b : ℕ} (ha : a < 32) (hb : b < 32)
+    (h : (parallelStep ℓ A arc g1 g2 true).testBit (64*a+b) = true) :
+    (analyticPairMaskStep ℓ A arc g1 g2 a).testBit b = true := by
+  unfold parallelStep at h
+  unfold analyticPairMaskStep
+  simp only [↓reduceIte, Nat.testBit_or, Bool.or_eq_true] at h ⊢
+  rcases h with ((h | h) | h) | h
+  · obtain ⟨ht, hp⟩ := gate_on ha hb h
+    exact .inl (.inl (.inl (by rw [ite_eq_left (bne_iff_ne.mpr ht)]; exact (rows_bit _ ha hb).symm.trans hp)))
+  · obtain ⟨ht, hp⟩ := gate_on ha hb h
+    exact .inl (.inl (.inr (by rw [ite_eq_left (bne_iff_ne.mpr ht)]; exact (rows_bit _ ha hb).symm.trans hp)))
+  · obtain ⟨ht, hp⟩ := gate_on ha hb h
+    rw [Nat.testBit_and, broadcast_bit _ ha hb, rows_bit _ ha hb, ← Nat.testBit_and] at hp
+    exact .inl (.inr (by rw [ite_eq_left (gate_bit ht)]; exact hp))
+  · obtain ⟨ht, hp⟩ := gate_on ha hb h
+    rw [Nat.testBit_and, broadcast_bit _ ha hb, rows_bit _ ha hb, ← Nat.testBit_and] at hp
+    exact .inr (by rw [ite_eq_left (gate_bit ht)]; exact hp)
+
+private lemma pairRows_sound {ℓ A a b : ℕ} (hℓ : ℓ ≤ 32) (ha : a < ℓ) (hb : b < ℓ)
+    (h : (pairRows ℓ A).testBit (64*a+b) = true) :
+    (analyticPairMaskM1 ℓ A a).testBit b = true := by
+  have ha' := lt_of_lt_of_le ha hℓ
+  have hb' := lt_of_lt_of_le hb hℓ
+  unfold pairRows at h
+  rw [Nat.testBit_and, Bool.and_eq_true, rows_bit _ ha' hb', ite_eq_left ha,
+    testBit_bitDiff, Bool.and_eq_true] at h
+  unfold analyticPairMaskM1
+  rw [ite_eq_left ha, testBit_bitDiff, Bool.and_eq_true]
+  refine ⟨?_, h.2.2⟩
+  have hp := h.1
+  simp only [Nat.testBit_or, Bool.or_eq_true] at hp ⊢
+  exact hp.imp (fun h => h.imp (fun h => h.imp
+    (fun h => h.imp (parallel_sound ha' hb') (parallel_sound ha' hb'))
+    (parallel_sound ha' hb')) (parallel_sound ha' hb')) (parallel_sound ha' hb')
+
 private lemma analyticPairsTrieM1_sound {V : Type*} [DecidableEq V] {G : SimpleGraph V} {S U_rem : Finset V}
     {k : ℕ} (hk : 2 ≤ k) (hℓ64 : 2 * k + 3 ≤ 64)
     {f : Fin (2 * k + 3) → V}
@@ -1851,13 +1819,23 @@ private lemma analyticPairsTrieM1_sound {V : Type*} [DecidableEq V] {G : SimpleG
     {t : Trie} (ht : ForbSound G f U_rem t) :
     ForbSound G f U_rem (analyticPairsTrieM1 (2 * k + 3) A t) := by
   let ℓ := 2 * k + 3
-  refine ⟨Trie.wf_orWith 6 _ 0 t ht.1, fun z hz a b hbit ⟨hza, hzb⟩ => ?_⟩
-  unfold analyticPairsTrieM1 forbGet at hbit
-  rw [Trie.get_orWith 6 _ 0 t ht.1 a.val (by omega), Nat.zero_add, Nat.testBit_or, Bool.or_eq_true] at hbit
+  intro z hz a b hbit ⟨hza, hzb⟩
+  rw [forbGet_bit _ _ _ (by omega)] at hbit
+  unfold analyticPairsTrieM1 at hbit
+  rw [Nat.testBit_or, Bool.or_eq_true] at hbit
   rcases hbit with hold | hnew
-  · exact ht.2 z hz a b hold ⟨hza, hzb⟩
-  · unfold analyticPairMaskM1 at hnew
-    rw [if_pos a.isLt, testBit_bitDiff, Bool.and_eq_true] at hnew
+  · exact ht z hz a b ((forbGet_bit _ _ _ (by omega)).trans hold) ⟨hza, hzb⟩
+  · have hmask : (analyticPairMaskM1 ℓ A a.val).testBit b.val = true := by
+      split at hnew
+      · exact pairRows_sound (by assumption) a.isLt b.isLt hnew
+      · rw [pack_bit (fun _ => Nat.and_lt_two_pow _ (by decide : 18446744073709551615 < 2^64))
+          (by omega) (by omega), Nat.testBit_and, Bool.and_eq_true,
+          show 63-(64-1-a.val) = a.val by omega] at hnew
+        exact hnew.1
+    clear hnew
+    have hnew := hmask
+    unfold analyticPairMaskM1 at hnew
+    rw [ite_eq_left a.isLt, testBit_bitDiff, Bool.and_eq_true] at hnew
     have hstep := hnew.1
     simp only [Nat.testBit_or, Bool.or_eq_true] at hstep
     have hzf : ∀ i, z ≠ f i := fun i heq => hU_disj_f z hz (Finset.mem_image.mpr ⟨i, Finset.mem_univ _, heq.symm⟩)
@@ -1984,6 +1962,65 @@ private lemma analyticChordMaskStep_sound {V : Type*} [DecidableEq V] {G : Simpl
         (by convert hA_adj ⟨(b.val + g1) % ℓ, Nat.mod_lt _ (by omega)⟩ hm4.1 using 2; exact Fin.ext hmod_bg1))
     · simp at hm4
 
+private lemma parallel_chord {ℓ A arc g1 g2 a b : ℕ} (ha : a < 32) (hb : b < 32)
+    (h : (parallelStep ℓ A arc g1 g2 (decide (2 ≤ g2))).testBit (64*a+b) = true) :
+    (analyticChordMaskStep ℓ A arc g1 g2 a).testBit b = true := by
+  unfold parallelStep at h
+  unfold analyticChordMaskStep
+  simp only [Nat.testBit_or, Bool.or_eq_true] at h ⊢
+  rcases h with (h | h) | h
+  · split at h
+    · rename_i hg
+      rw [Nat.testBit_or, Bool.or_eq_true] at h
+      rcases h with h | h
+      · obtain ⟨ht, hp⟩ := gate_on ha hb h
+        exact .inl (.inl (.inl (by rw [ite_eq_left (Bool.and_eq_true _ _ |>.mpr ⟨hg, bne_iff_ne.mpr ht⟩)]
+                                   exact (rows_bit _ ha hb).symm.trans hp)))
+      · obtain ⟨ht, hp⟩ := gate_on ha hb h
+        exact .inl (.inl (.inr (by rw [ite_eq_left (Bool.and_eq_true _ _ |>.mpr ⟨hg, bne_iff_ne.mpr ht⟩)]
+                                   exact (rows_bit _ ha hb).symm.trans hp)))
+    · simp at h
+  · obtain ⟨ht, hp⟩ := gate_on ha hb h
+    rw [Nat.testBit_and, broadcast_bit _ ha hb, rows_bit _ ha hb, ← Nat.testBit_and] at hp
+    exact .inl (.inr (by rw [ite_eq_left (gate_bit ht)]; exact hp))
+  · obtain ⟨ht, hp⟩ := gate_on ha hb h
+    rw [Nat.testBit_and, broadcast_bit _ ha hb, rows_bit _ ha hb, ← Nat.testBit_and] at hp
+    exact .inr (by rw [ite_eq_left (gate_bit ht)]; exact hp)
+
+private lemma chordRows_sound {ℓ a b : ℕ} {pinned : List ℕ} (hℓ : ℓ ≤ 32)
+    (ha : a < ℓ) (hb : b < ℓ) (h : (chordRows ℓ pinned).testBit (64*a+b) = true) :
+    (analyticChordMaskAllM1 ℓ pinned a).testBit b = true := by
+  have ha' := lt_of_lt_of_le ha hℓ
+  have hb' := lt_of_lt_of_le hb hℓ
+  unfold chordRows at h
+  rw [Nat.testBit_and, Bool.and_eq_true, rows_bit _ ha' hb', ite_eq_left ha,
+    testBit_bitDiff, Bool.and_eq_true] at h
+  unfold analyticChordMaskAllM1
+  rw [ite_eq_left ha, testBit_bitDiff, Bool.and_eq_true]
+  have one (A : ℕ) (hx : (chordRowsOne ℓ A).testBit (64*a+b) = true) :
+      (analyticChordMaskOneM1 ℓ A a).testBit b = true := by
+    unfold analyticChordMaskOneM1
+    rw [ite_eq_left ha, testBit_bitDiff, Bool.and_eq_true]
+    refine ⟨?_, h.2.2⟩
+    unfold chordRowsOne at hx
+    simp only [Nat.testBit_or, Bool.or_eq_true] at hx ⊢
+    rcases hx with ((hx | hx) | hx) | hx
+    · exact .inl (.inl (.inl (parallel_chord ha' hb' hx)))
+    · exact .inl (.inl (.inr (parallel_chord ha' hb' hx)))
+    · exact .inl (.inr (parallel_chord ha' hb' hx))
+    · exact .inr (parallel_chord ha' hb' hx)
+  have fold (xs : List ℕ) (x y : ℕ) (hxy : x.testBit (64*a+b) = true → y.testBit b = true)
+      (hx : (xs.foldl (fun v A => v ||| chordRowsOne ℓ A) x).testBit (64*a+b) = true) :
+      (xs.foldl (fun v A => v ||| analyticChordMaskOneM1 ℓ A a) y).testBit b = true := by
+    induction xs generalizing x y with
+    | nil => exact hxy hx
+    | cons A xs ih =>
+      rw [List.foldl_cons] at hx ⊢
+      apply ih _ _ _ hx
+      rw [Nat.testBit_or, Nat.testBit_or, Bool.or_eq_true, Bool.or_eq_true]
+      exact Or.imp hxy (one A)
+  exact ⟨fold pinned _ _ (fun hx => (rows_bit _ ha' hb').symm.trans hx) h.1, h.2.2⟩
+
 private lemma analyticChordsTrieM1_sound {V : Type*} [DecidableEq V] {G : SimpleGraph V} {S : Finset V}
     {k : ℕ} (hk : 2 ≤ k) (hℓ64 : 2 * k + 3 ≤ 64)
     {f : Fin (2 * k + 3) → V}
@@ -1997,12 +2034,18 @@ private lemma analyticChordsTrieM1_sound {V : Type*} [DecidableEq V] {G : Simple
       (pinned.getD e.val 0).testBit a.val = true → G.Adj (w e) (f a)) :
     ChordForbSound G f (analyticChordsTrieM1 (2 * k + 3) pinned) := by
   let ℓ := 2 * k + 3
-  refine ⟨Trie.wf_orWith 6 _ 0 _ (Trie.wf_zero 6), fun a b hbit => ?_⟩
-  unfold analyticChordsTrieM1 forbGet at hbit
-  rw [Trie.get_orWith 6 _ 0 _ (Trie.wf_zero 6) a.val (by omega), Trie.get_zero, Nat.zero_add,
-      Nat.zero_or] at hbit
+  intro a b hbit
+  rw [forbGet_bit _ _ _ (by omega)] at hbit
+  replace hbit : (analyticChordMaskAllM1 ℓ pinned a.val).testBit b.val = true := by
+    unfold analyticChordsTrieM1 at hbit
+    split at hbit
+    · exact chordRows_sound (by assumption) a.isLt b.isLt hbit
+    · rw [pack_bit (fun _ => Nat.and_lt_two_pow _ (by decide : 18446744073709551615 < 2^64))
+        (by omega) (by omega), Nat.testBit_and, Bool.and_eq_true,
+        show 63-(64-1-a.val) = a.val by omega] at hbit
+      exact hbit.1
   unfold analyticChordMaskAllM1 at hbit
-  rw [if_pos a.isLt, testBit_bitDiff, Bool.and_eq_true, Bool.not_eq_true'] at hbit
+  rw [ite_eq_left a.isLt, testBit_bitDiff, Bool.and_eq_true, Bool.not_eq_true'] at hbit
   obtain ⟨hfold, hnon⟩ := hbit
   have hne : a ≠ b := by
     intro heq; subst heq
@@ -2054,7 +2097,7 @@ private lemma analyticChordsTrieM1_sound {V : Type*} [DecidableEq V] {G : Simple
         (by convert hab.symm using 2; exact Fin.ext ha3))
   · let e : Fin pinned.length := ⟨idx, hidx⟩
     unfold analyticChordMaskOneM1 at hone
-    rw [if_pos a.isLt, testBit_bitDiff, Bool.and_eq_true] at hone
+    rw [ite_eq_left a.isLt, testBit_bitDiff, Bool.and_eq_true] at hone
     have hstep := hone.1
     simp only [Nat.testBit_or, Bool.or_eq_true] at hstep
     rcases hstep with ((hs1 | hs2) | hs3) | hs4
@@ -2068,6 +2111,29 @@ lemma isForbClique_sound {ℓ : ℕ} {forb : Trie} {K : ℕ}
     (ha : K.testBit a.val = true) (hb : K.testBit b.val = true) (hab : a.val < b.val) :
     (forbGet forb a.val).testBit b.val = true := by
   unfold isForbClique at hok
+  replace hok := (Bool.and_eq_true _ _ |>.mp hok).2
+  by_cases hℓ : ℓ ≤ 32
+  · rw [ite_eq_left hℓ] at hok
+    have ha' := lt_of_lt_of_le a.isLt hℓ
+    have hb' := lt_of_lt_of_le b.isLt hℓ
+    have hn : K &&& (1 <<< a.val) &&& 4294967295 ≠ 0 := by
+      intro he
+      have h := congrArg (fun x => x.testBit a.val) he
+      rw [low_bit _ ha', Nat.testBit_and, ha, Bool.true_and,
+        (testBit_pow_one_iff _ _).mpr rfl, Nat.zero_testBit] at h
+      contradiction
+    have he : cliqueEdges K &&& forb.bits = cliqueEdges K := Nat.eq_of_beq_eq_true hok
+    have req : (cliqueEdges K).testBit (64*a.val+b.val) = true := by
+      unfold cliqueEdges
+      rw [select_bit _ _ _ ha' hb', Nat.testBit_and, broadcast_bit _ ha' hb',
+        rows_bit _ ha' hb', testBit_bitDiff, testBit_fullMask_iff, hb,
+        decide_eq_false (show ¬ b.val < a.val+1 by omega), bne_iff_ne.mpr hn]
+      rw [show 4294967295 = 2^32-1 by rfl, Nat.testBit_two_pow_sub_one, decide_eq_true hb']
+      rfl
+    have h := congrArg (fun x => x.testBit (64*a.val+b.val)) he
+    rw [Nat.testBit_and, req, Bool.true_and] at h
+    rwa [forbGet_bit _ _ _ (by omega)]
+  rw [ite_eq_right hℓ] at hok
   have haux : ∀ n, isForbCliqueAux ℓ forb K n = true →
       ∀ i < n, K.testBit i = true →
         ((K >>> (i + 1)) &&& (forbGet forb i >>> (i + 1))) = (K >>> (i + 1)) := by
@@ -2080,10 +2146,12 @@ lemma isForbClique_sound {ℓ : ℕ} {forb : Trie} {K : ℕ}
       by_cases hin : i = n
       · subst hin
         have h1 := h.1
-        simp only [hKi, ↓reduceIte, beq_iff_eq] at h1
-        exact h1
+        simp only [hKi, ↓reduceIte] at h1
+        rcases Bool.or_eq_true _ _ |>.mp h1 with hzero | heq
+        · rw [beq_iff_eq.mp hzero, Nat.zero_and]
+        · exact beq_iff_eq.mp heq
       · exact ih h.2 i (by omega) hKi
-  have heq := haux ℓ (Bool.and_eq_true _ _ |>.mp hok).2 a.val a.isLt ha
+  have heq := haux ℓ hok a.val a.isLt ha
   have hbit := congrArg (fun x => x.testBit (b.val - (a.val + 1))) heq
   rw [Nat.testBit_and, Nat.testBit_shiftRight, Nat.testBit_shiftRight,
       Nat.add_sub_cancel' (by omega : a.val + 1 ≤ b.val)] at hbit
@@ -2116,6 +2184,24 @@ private lemma totalCoverWeight_eq_sum (cliques : List (ℕ × ℕ)) :
 
 /-- Soundness of `MaskCapCert`: every `forb`-independent subset `B ⊆ avail` of size `≤ cap`
 satisfies `B.card * den + (B ∩ S_mask).card * num ≤ target`. -/
+private lemma coveredMask_sound {cs : List (ℕ × ℕ)} {i : ℕ}
+    (h : (coveredMask cs).testBit i = true) : 1 ≤ coverWeightAt cs i := by
+  rw [coverWeightAt_eq_sum]
+  induction cs with
+  | nil => simp [coveredMask] at h
+  | cons p ps ih =>
+    obtain ⟨w, m⟩ := p
+    simp only [coveredMask, List.map_cons, List.sum_cons] at h ⊢
+    split_ifs at h with hw
+    · exact le_add_left (ih h)
+    · change (m ||| coveredMask ps).testBit i = true at h
+      rw [Nat.testBit_or, Bool.or_eq_true] at h
+      rcases h with hm | ht
+      · rw [ite_eq_left hm]
+        have : w ≠ 0 := by simpa using hw
+        omega
+      · exact le_add_left (ih ht)
+
 lemma checkMaskCap_sound {ℓ : ℕ} {forb : Trie} {S_mask den num : ℕ}
     (cert : MaskCapCert) :
     ∀ (avail cap target : ℕ),
@@ -2163,7 +2249,17 @@ lemma checkMaskCap_sound {ℓ : ℕ} {forb : Trie} {S_mask den num : ℕ}
           · subst hin
             have h1 := h.1; simp only [hav, ↓reduceIte, decide_eq_true_eq] at h1; exact h1
           · exact ih h.2 i (by omega) hav
-      intro a ha; exact aux ℓ hcov a.val a.isLt (hBsub a ha)
+      intro a ha
+      unfold covered at hcov
+      split at hcov
+      · rename_i hunit
+        simp only [Bool.and_eq_true, beq_iff_eq] at hunit
+        rw [hunit.1, hunit.2, ite_self, Nat.add_zero]
+        have heq : avail &&& coveredMask cliques = avail := Nat.eq_of_beq_eq_true hcov
+        have hbit := congrArg (fun x => x.testBit a.val) heq
+        rw [Nat.testBit_and, hBsub a ha, Bool.true_and] at hbit
+        exact coveredMask_sound hbit
+      · exact aux ℓ hcov a.val a.isLt (hBsub a ha)
     have hlhs : B.card * den + (B.filter fun a => S_mask.testBit a.val = true).card * num =
         ∑ a ∈ B, (den + (if S_mask.testBit a.val = true then num else 0)) := by
       rw [Finset.sum_add_distrib, Finset.sum_const, smul_eq_mul, Finset.sum_ite, Finset.sum_const,
@@ -2390,8 +2486,8 @@ private lemma weighted_need_le {V : Type*} [DecidableEq V] {G : SimpleGraph V} [
       have hadj := (Finset.mem_filter.mp hja).2
       rcases Finset.mem_insert.mp hj with rfl | hjb
       · exact G.loopless.irrefl _ hadj
-      · exact (hch.2 i j (Finset.mem_filter.mp hjb).2).1 hadj
-    have hi_not_bad : i ∉ badSet := fun h => (hch.2 i i (Finset.mem_filter.mp h).2).2.1 rfl
+      · exact (hch i j (Finset.mem_filter.mp hjb).2).1 hadj
+    have hi_not_bad : i ∉ badSet := fun h => (hch i i (Finset.mem_filter.mp h).2).2.1 rfl
     have hle : (adjSet ∪ insert i badSet).card ≤ ℓ := by
       simpa using Finset.card_le_univ (adjSet ∪ insert i badSet)
     rw [Finset.card_union_of_disjoint hdisj, Finset.card_insert_of_notMem hi_not_bad, ← popCount_eq_card] at hle
@@ -2403,7 +2499,7 @@ private lemma weighted_need_le {V : Type*} [DecidableEq V] {G : SimpleGraph V} [
           Nat.add_mod_right, Nat.mod_eq_of_lt i.isLt]
     have hbad_sub : badSet ⊆ Finset.univ \ {i, step i, prev_i} := by
       intro j hj
-      have hc := hch.2 i j (Finset.mem_filter.mp hj).2
+      have hc := hch i j (Finset.mem_filter.mp hj).2
       simp only [Finset.mem_sdiff, Finset.mem_univ, Finset.mem_insert, Finset.mem_singleton, true_and, not_or]
       refine ⟨hc.2.1.symm, hc.2.2.1.symm, ?_⟩
       intro heq; subst heq; exact hc.2.2.2 hstep_prev
@@ -2681,7 +2777,7 @@ private theorem checkAttach_mutual_sound {V : Type*} [DecidableEq V] {G : Simple
             (Finset.univ.filter fun i : Fin ℓ => G.Adj z (f i))
             (fun a _ => by rw [testBit_fullMask_iff]; exact decide_eq_true a.isLt)
             (fun a ha b hb => Bool.eq_false_iff.mpr fun hbit =>
-              hforb.2 z hz a b hbit ⟨(Finset.mem_filter.mp ha).2, (Finset.mem_filter.mp hb).2⟩)
+              hforb z hz a b hbit ⟨(Finset.mem_filter.mp ha).2, (Finset.mem_filter.mp hb).2⟩)
             (hUrem_cap z hz)
           omega
         have hsum_rem : ∑ z ∈ (seq.drop s).toFinset, (Finset.univ.filter fun i : Fin ℓ => G.Adj z (f i)).card ≤
@@ -2704,7 +2800,7 @@ private theorem checkAttach_mutual_sound {V : Type*} [DecidableEq V] {G : Simple
     cases hpw : checkPairWits k ℓ pinned forb pairWits with
     | none => rw [hpw] at hmatch; dsimp only at hmatch; cases hmatch
     | some forb' =>
-      cases hcw : checkChordWits k ℓ pinned (if m == 1 then analyticChordsTrieM1 ℓ pinned else Trie.zero 6) chordWits with
+      cases hcw : checkChordWits k ℓ pinned (if m == 1 then analyticChordsTrieM1 ℓ pinned else ⟨0⟩) chordWits with
       | none => rw [hpw, hcw] at hmatch; dsimp only at hmatch; cases hmatch
       | some badCh' =>
         rw [hpw, hcw] at hmatch; dsimp only at hmatch
@@ -2720,7 +2816,7 @@ private theorem checkAttach_mutual_sound {V : Type*} [DecidableEq V] {G : Simple
             have hforb : ForbSound G f (seq.drop s).toFinset fl := (matchForb_eq hmf) ▸
               checkPairWits_sound hk hm hℓ64 hf_inj hf_mem hf_adj hno
                 hw_inj hw_mem hw_disj_f (fun e a h => (hw_iff e a).mp h) hUrem_sub hUrem_disj_f hUrem_disj_w hforb_in hpw
-            have hch0 : ChordForbSound G f (if m == 1 then analyticChordsTrieM1 ℓ pinned else Trie.zero 6) := by
+            have hch0 : ChordForbSound G f (if m == 1 then analyticChordsTrieM1 ℓ pinned else ⟨0⟩) := by
               split_ifs with hm1
               · have hm_eq : m = 1 := beq_iff_eq.mp hm1
                 subst hm_eq
@@ -2733,7 +2829,7 @@ private theorem checkAttach_mutual_sound {V : Type*} [DecidableEq V] {G : Simple
                   exact decide_eq_false (by rintro ⟨hlt, _⟩; omega)
                 exact analyticChordsTrieM1_sound hk hℓ64 hf_inj hf_mem hf_adj hno0 hw_mem hw_disj_f hw_hi
                   (fun e a h => (hw_iff e a).mp h)
-              · exact ⟨Trie.wf_zero 6, fun a b hbit => by simp [forbGet, Trie.get_zero] at hbit⟩
+              · exact fun a b hbit => by simp [forbGet] at hbit
             have hch : ChordForbSound G f bcl := (matchForb_eq hmb) ▸
               checkChordWits_sound hk hm hℓ64 hf_inj hf_mem hf_adj hno
                 hw_inj hw_mem hw_disj_f (fun e a h => (hw_iff e a).mp h) hch0 hcw
@@ -2747,7 +2843,7 @@ private theorem checkAttach_mutual_sound {V : Type*} [DecidableEq V] {G : Simple
                 (Finset.univ.filter fun i : Fin ℓ => G.Adj z (f i))
                 (fun a _ => by rw [testBit_fullMask_iff]; exact decide_eq_true a.isLt)
                 (fun a ha b hb => Bool.eq_false_iff.mpr fun hbit =>
-                  hforb.2 z hz a b hbit ⟨(Finset.mem_filter.mp ha).2, (Finset.mem_filter.mp hb).2⟩)
+                  hforb z hz a b hbit ⟨(Finset.mem_filter.mp ha).2, (Finset.mem_filter.mp hb).2⟩)
                 (hUrem_cap z hz)
               have hfeq : ((Finset.univ.filter fun i : Fin ℓ => G.Adj z (f i)).filter
                   fun a => S_mask.testBit a.val = true) =
@@ -2833,7 +2929,7 @@ private theorem checkAttach_mutual_sound {V : Type*} [DecidableEq V] {G : Simple
     have hBrem_ind : ∀ a ∈ B_rem, ∀ b ∈ B_rem, (forbGet forb a.val).testBit b.val = false := by
       intro a ha b hb
       apply Bool.eq_false_iff.mpr; intro hbit
-      exact hforb.2 z0 hz0_rem a b hbit
+      exact hforb z0 hz0_rem a b hbit
         ⟨(Finset.mem_filter.mp (Finset.mem_sdiff.mp ha).1).2,
          (Finset.mem_filter.mp (Finset.mem_sdiff.mp hb).1).2⟩
     have hcard_split : A_z0.card = C_set.card + B_rem.card := by
@@ -2988,7 +3084,7 @@ private theorem checkAttach_mutual_sound {V : Type*} [DecidableEq V] {G : Simple
         popCount ℓ chosen := by
       simp [heq]
     have hforb_sub : ForbSound G f (seq.drop (s + 1)).toFinset forb := by
-      refine ⟨hforb.1, fun z hz => hforb.2 z ?_⟩
+      refine fun z hz => hforb z ?_
       rw [List.mem_toFinset] at hz ⊢
       obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hz
       rw [List.length_drop] at hj
@@ -3114,7 +3210,7 @@ private theorem checkAttach_mutual_sound {V : Type*} [DecidableEq V] {G : Simple
                 rw [testBit_maskOfFinset] at hi
                 simp only [decide_eq_true_eq, i.isLt, exists_true_left, Finset.mem_filter, Finset.mem_univ, true_and] at hi
                 exact hi
-              exact hforb.2 z0 hz0_rem vf i hbit ⟨hzv, hzi⟩
+              exact hforb z0 hz0_rem vf i hbit ⟨hzv, hzi⟩
             · rw [Nat.testBit_shiftLeft]
               by_cases hle : v ≤ i.val
               · simp [hle, testBit_one_iff, show i.val - v ≠ 0 by omega]

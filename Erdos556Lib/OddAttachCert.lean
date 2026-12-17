@@ -365,7 +365,7 @@ theorem exists_dihedral_canon {V : Type*} [DecidableEq V] {G : SimpleGraph V} [D
               · have hlt : s < ℓ := Nat.mod_lt _ hℓpos
                 have hpos : 0 < s := Nat.pos_of_ne_zero hs
                 have hlt2 : ℓ - s < ℓ := by omega
-                rw [Nat.mod_eq_of_lt hlt2, if_neg hs]; omega]
+                rw [Nat.mod_eq_of_lt hlt2, ite_eq_right hs]; omega]
         split_ifs <;> simp
       rw [hsum, shift_zero]
   -- Helper: rotating `orb p` by `ℓ - 1` stays in `orb`!

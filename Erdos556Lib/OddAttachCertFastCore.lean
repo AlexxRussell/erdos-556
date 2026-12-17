@@ -6,31 +6,15 @@ public import Erdos556Lib.OddArcWitnessCore
 
 /-! Executable checks for `OddMidAttachFast`. Graph soundness is proved in `OddAttachCertFast`. -/
 
-open OddMidWitness
+open OddMidWitness OddMidWitness.Mask
 
 namespace OddMidAttachFast
 
 /-! ## 1. Bitmask & Witness Primitives -/
 
-/-- Unpack a compact `Nat`-encoded `List ArcSeg` (low 3 bits = count, 16 bits per segment). -/
-def unpackArcsAux : Nat → Nat → List ArcSeg → List ArcSeg
-  | 0, _, acc => acc.reverse
-  | n + 1, w, acc =>
-    let u := w &&& 63
-    let v := (w >>> 6) &&& 63
-    let fwd := ((w >>> 12) &&& 1) == 1
-    let viaRaw := (w >>> 13) &&& 7
-    let via := if viaRaw == 0 then none else some (viaRaw - 1)
-    unpackArcsAux n (w >>> 16) (⟨u, v, fwd, via⟩ :: acc)
-
-def unpackArcs (w : Nat) : List ArcSeg :=
-  unpackArcsAux (w &&& 7) (w >>> 3) []
+def unpackArcs (w : Nat) : List ArcSeg := readArcs w
 
 /-- Popcount of the lowest `ℓ` bits of `m`. -/
-def popAux : Nat → Nat → Nat → Nat
-  | 0, _, acc => acc
-  | n + 1, m, acc => popAux n (m >>> 1) (acc + (m &&& 1))
-
 def popCount (ℓ m : Nat) : Nat := popAux ℓ m 0
 
 /-- Clear all bits of `c` from `a`: `a - (a &&& c)` (exact on `Nat`, no `~~~`). -/
@@ -45,12 +29,6 @@ def popCount (ℓ m : Nat) : Nat := popAux ℓ m 0
 def rotLeft (ℓ m : Nat) : Nat → Nat
   | 0 => m
   | t + 1 => rotLeft ℓ (rotLeft1 ℓ m) t
-
-def revMaskAux (ℓ m : Nat) : Nat → Nat → Nat
-  | 0, acc => acc
-  | i + 1, acc =>
-    let acc' := if m.testBit i then acc ||| (1 <<< (ℓ - 1 - i)) else acc
-    revMaskAux ℓ m i acc'
 
 def revMask (ℓ m : Nat) : Nat := revMaskAux ℓ m ℓ 0
 
@@ -163,7 +141,7 @@ def isForbCliqueAux (ℓ : Nat) (forb : Trie) (K : Nat) : Nat → Bool
   | i + 1 =>
     let ok_i := if K.testBit i then
       let hiK := K >>> (i + 1)
-      (hiK &&& (forbGet forb i >>> (i + 1))) == hiK
+      hiK == 0 || (hiK &&& (forbGet forb i >>> (i + 1))) == hiK
     else true
     ok_i && isForbCliqueAux ℓ forb K i
 
@@ -184,13 +162,23 @@ def allVertsCoveredAux (avail S_mask den num : Nat) (cliques : List (Nat × Nat)
     else true
     ok_i && allVertsCoveredAux avail S_mask den num cliques i
 
+/-- For unit demand a single union of positive-weight masks suffices. -/
+def coveredMask : List (Nat × Nat) → Nat
+  | [] => 0
+  | (w, mask) :: rest =>
+    if w == 0 then coveredMask rest else Nat.lor mask (coveredMask rest)
+
+def covered (avail S_mask den num : Nat) (cliques : List (Nat × Nat)) (ℓ : Nat) : Bool :=
+  if den == 1 && num == 0 then Nat.beq (Nat.land avail (coveredMask cliques)) avail
+  else allVertsCoveredAux avail S_mask den num cliques ℓ
+
 def checkMaskCap (ℓ : Nat) (forb : Trie) (S_mask den num : Nat) :
     Nat → Nat → Nat → MaskCapCert → Bool
   | avail, cap, target, .triv =>
     decide (min cap (popCount ℓ avail) * den + min cap (popCount ℓ (avail &&& S_mask)) * num ≤ target)
   | avail, _, target, .cover cliques =>
     cliques.all (fun p => isForbClique ℓ forb p.2) &&
-    allVertsCoveredAux avail S_mask den num cliques ℓ &&
+    covered avail S_mask den num cliques ℓ &&
     decide (totalCoverWeight cliques ≤ target)
   | avail, cap, target, .split v yes no =>
     decide (v < ℓ) && avail.testBit v &&

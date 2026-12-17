@@ -17,14 +17,14 @@ Architecture (100% pure kernel `rfl`/`decide`, strictly standard axioms):
 1. Pre-verified rotation-canonical shift-invariant caches (materialized as literal normal forms!):
    - `sExtMasks[d]`: 1-chord + 1-ext(`{0, d}`) odd-cycle killings (`S_ext`),
    - `fPureMasks[t-1]`: 2-chord pure incompatibilities (`F_pure`),
-   - `fExtTries[d]`: 2-chord + 1-ext(`{0, d}`) incompatibilities (`F_ext`) in depth-9 `CTrie`s.
+   - `fExtTries[d]`: 2-chord + 1-ext(`{0, d}`) incompatibilities (`F_ext`) in packed `CTrie` tables.
 2. MSB-first gap-4-independent `r`-subset enumeration `CondEnum` with `O(1)` early dihedral
    `.skipNonCanon` pruning and `.impossible` popcount pruning.
 3. At each canonical `r`-mask leaf, pure-bitmask clique cover of `≤ H` pairwise-incompatible
    groups covering every chord not killed by `S_ext` — ZERO `arcCheck`s per mask!
 -/
 
-open SimpleGraph Finset OddMidLocal OddMidWitness OddMidChord OddMidChordFast
+open SimpleGraph Finset OddMidLocal OddMidWitness OddMidWitness.Mask OddMidChord OddMidChordFast
 
 namespace OddMidCond7
 set_option maxHeartbeats 4000000
@@ -131,7 +131,7 @@ private lemma popCount_eq_card (ℓ m : ℕ) :
   | zero => intro k acc; simp [popAux]
   | succ n ih =>
     intro k acc
-    rw [popAux, ← Nat.shiftRight_add, ih (k + 1)]
+    rw [popAux_succ, ← Nat.shiftRight_add, ih (k + 1)]
     have hbit : (m >>> k) &&& 1 = if m.testBit k = true then 1 else 0 := by
       rw [Nat.and_one_is_mod, Nat.testBit_eq_decide_div_mod_eq, Nat.shiftRight_eq_div_pow]
       have hlt : m / 2 ^ k % 2 < 2 := Nat.mod_lt _ (by omega)
@@ -226,7 +226,7 @@ private lemma testBit_revMaskAux (ℓ m : ℕ) : ∀ n acc, n ≤ ℓ →
   | zero => intro acc _ j; simp [revMaskAux]
   | succ n ih =>
     intro acc hn j
-    rw [revMaskAux, ih _ (by omega) j]
+    rw [revMaskAux_succ, ih _ (by omega) j]
     split_ifs with hmn
     · rw [Nat.testBit_or]
       cases ha : acc.testBit j
@@ -300,17 +300,17 @@ private lemma testBit_rotLeft {ℓ : ℕ} (hℓ : 1 ≤ ℓ) :
     intro m hm j
     simp only [rotLeft, Nat.zero_mul, Nat.add_zero]
     by_cases hj : j < ℓ
-    · rw [if_pos hj, Nat.mod_eq_of_lt hj]
-    · rw [if_neg hj]; exact hm j (by omega)
+    · rw [ite_eq_left hj, Nat.mod_eq_of_lt hj]
+    · rw [ite_eq_right hj]; exact hm j (by omega)
   | succ t ih =>
     intro m hm j
     rw [rotLeft, ih (rotLeft1 ℓ m) (rotLeft1_lt hℓ hm) j]
     by_cases hj : j < ℓ
-    · rw [if_pos hj, if_pos hj, testBit_rotLeft1 hℓ hm _ (Nat.mod_lt _ (by omega))]
+    · rw [ite_eq_left hj, ite_eq_left hj, testBit_rotLeft1 hℓ hm _ (Nat.mod_lt _ (by omega))]
       congr 1
       have h1 : (j + t * (ℓ - 1)) % ℓ + ℓ - 1 = (j + t * (ℓ - 1)) % ℓ + (ℓ - 1) := by omega
       rw [h1, Nat.mod_add_mod, Nat.add_assoc, show t * (ℓ - 1) + (ℓ - 1) = (t + 1) * (ℓ - 1) by rw [Nat.succ_mul]]
-    · rw [if_neg hj, if_neg hj]
+    · rw [ite_eq_right hj, ite_eq_right hj]
 
 private lemma testBit_rotLeftFast {ℓ m t : ℕ} (ht : t < ℓ)
     (hm : ∀ j, ℓ ≤ j → m.testBit j = false) (j : ℕ) :
@@ -320,12 +320,12 @@ private lemma testBit_rotLeftFast {ℓ m t : ℕ} (ht : t < ℓ)
   · subst ht0
     simp only [beq_self_eq_true, ↓reduceIte, Nat.zero_mul, Nat.add_zero]
     by_cases hj : j < ℓ
-    · rw [if_pos hj, Nat.mod_eq_of_lt hj]
-    · rw [if_neg hj]; exact hm j (by omega)
+    · rw [ite_eq_left hj, Nat.mod_eq_of_lt hj]
+    · rw [ite_eq_right hj]; exact hm j (by omega)
   · simp only [beq_iff_eq, ht0, ↓reduceIte, Nat.testBit_or, Nat.testBit_and,
                Nat.testBit_shiftLeft, Nat.testBit_shiftRight, testBit_fullMask_iff]
     by_cases hj : j < ℓ
-    · rw [if_pos hj, decide_eq_true hj, Bool.and_true]
+    · rw [ite_eq_left hj, decide_eq_true hj, Bool.and_true]
       by_cases htj : t ≤ j
       · rw [hm (ℓ - t + j) (by omega), Bool.or_false, decide_eq_true htj, Bool.true_and]
         have hmod : (j + t * (ℓ - 1)) % ℓ = j - t := by
@@ -343,7 +343,7 @@ private lemma testBit_rotLeftFast {ℓ m t : ℕ} (ht : t < ℓ)
             have : ℓ ≤ t * ℓ := Nat.le_mul_of_pos_left ℓ (by omega); omega
           rw [heq, Nat.add_mul_mod_self_right, Nat.mod_eq_of_lt (by omega)]
         rw [hmod]
-    · rw [if_neg hj, decide_eq_false hj, Bool.and_false, Bool.false_or, hm _ (by omega)]
+    · rw [ite_eq_right hj, decide_eq_false hj, Bool.and_false, Bool.false_or, hm _ (by omega)]
 
 private lemma rotLeftFast_eq_rotLeft {ℓ m t : ℕ} (ht : t < ℓ)
     (hm : ∀ j, ℓ ≤ j → m.testBit j = false) :
@@ -535,10 +535,8 @@ lemma checkExtChordWit_false {V : Type} [DecidableEq V] {G : SimpleGraph V} [Dec
 
 lemma fExtOneSound_empty (k d : ℕ) : FExtOneSound k d .empty := by
   intro V _ G _ S f x _ _ _ _ _ _ _ _ _ c1 c2 hbit
-  unfold ctrieGet at hbit
-  split_ifs at hbit
-  · simp [ctrieGetAux] at hbit
-  · simp at hbit
+  change (rowBits &&& ((0 : ℕ) >>> (512 * c1))).testBit c2 = true at hbit
+  simp at hbit
 
 lemma fExtOneSound_of_check {k d : ℕ} (hk : 2 ≤ k)
     {entries : List (ℕ × List (ℕ × ℕ))} {tr : CTrie}
@@ -548,102 +546,7 @@ lemma fExtOneSound_of_check {k d : ℕ} (hk : 2 ≤ k)
   intro V _ G _ S f x hf_inj hf_mem hf_adj hno hxS hxf hd hx0 hxd c1 c2 hbit ⟨hc1, hc2⟩
   rw [← htrie] at hbit
   simp only [checkFExtOne, List.all_eq_true, Bool.and_eq_true, decide_eq_true_eq] at hcheck
-  -- Unfold `ctrieGet (buildCTrie entries)` using a clean induction mirroring `OddMidChordFast`
-  have hex : ∃ e ∈ entries, e.1 = c1 ∧ ∃ w, (c2, w) ∈ e.2 := by
-    have hlt : ∀ e ∈ entries, e.1 < 512 := fun e he => (hcheck e he).1
-    unfold ctrieGet at hbit
-    split_ifs at hbit with hc1_512
-    · suffices ∀ (t0 : CTrie) (es : List (ℕ × List (ℕ × ℕ))),
-          (∀ e ∈ es, e.1 < 512) →
-          (ctrieGetAux 9 (es.foldl (fun t e => ctrieInsertAux 9 t e.1 (bitMask (e.2.map Prod.fst))) t0) c1).testBit c2 = true →
-          (ctrieGetAux 9 t0 c1).testBit c2 = true ∨ ∃ e ∈ es, e.1 = c1 ∧ ∃ w, (c2, w) ∈ e.2 by
-        rcases this .empty entries hlt hbit with h0 | hfound
-        · simp [ctrieGetAux] at h0
-        · exact hfound
-      have hstep : ∀ (dep : ℕ) (t0 : CTrie) (key m idx c : ℕ),
-          key < 2 ^ dep → idx < 2 ^ dep →
-          (ctrieGetAux dep (ctrieInsertAux dep t0 key m) idx).testBit c = true →
-          (ctrieGetAux dep t0 idx).testBit c = true ∨ (idx = key ∧ m.testBit c = true) := by
-        intro dep
-        induction dep with
-        | zero =>
-          intro t0 key m idx c hkey hidx h
-          have hk0 : key = 0 := by omega
-          have hi0 : idx = 0 := by omega
-          subst hk0; subst hi0
-          cases t0 with
-          | empty => exact .inr ⟨rfl, h⟩
-          | leaf old =>
-            simp only [ctrieInsertAux, ctrieGetAux, Nat.testBit_or, Bool.or_eq_true] at h ⊢
-            rcases h with h1 | h2
-            · exact .inl h1
-            · exact .inr ⟨trivial, h2⟩
-          | node _ _ => exact .inr ⟨rfl, h⟩
-        | succ dep ih =>
-          intro t0 key m idx c hkey hidx h
-          have hk' : key / 2 < 2 ^ dep := by rw [Nat.pow_succ] at hkey; omega
-          have hi' : idx / 2 < 2 ^ dep := by rw [Nat.pow_succ] at hidx; omega
-          cases t0 with
-          | empty =>
-            simp only [ctrieInsertAux] at h
-            split_ifs at h with hk2
-            · simp only [ctrieGetAux] at h
-              split_ifs at h with hi2
-              · rcases ih .empty (key / 2) m (idx / 2) c hk' hi' h with h0 | ⟨heq, hm⟩
-                · cases dep <;> simp [ctrieGetAux] at h0
-                · exact .inr ⟨by omega, hm⟩
-              · cases dep <;> simp at h
-            · simp only [ctrieGetAux] at h
-              split_ifs at h with hi2
-              · cases dep <;> simp at h
-              · rcases ih .empty (key / 2) m (idx / 2) c hk' hi' h with h0 | ⟨heq, hm⟩
-                · cases dep <;> simp [ctrieGetAux] at h0
-                · exact .inr ⟨by omega, hm⟩
-          | leaf _ =>
-            simp only [ctrieInsertAux] at h
-            split_ifs at h with hk2
-            · simp only [ctrieGetAux] at h
-              split_ifs at h with hi2
-              · rcases ih .empty (key / 2) m (idx / 2) c hk' hi' h with h0 | ⟨heq, hm⟩
-                · cases dep <;> simp [ctrieGetAux] at h0
-                · exact .inr ⟨by omega, hm⟩
-              · cases dep <;> simp at h
-            · simp only [ctrieGetAux] at h
-              split_ifs at h with hi2
-              · cases dep <;> simp at h
-              · rcases ih .empty (key / 2) m (idx / 2) c hk' hi' h with h0 | ⟨heq, hm⟩
-                · cases dep <;> simp [ctrieGetAux] at h0
-                · exact .inr ⟨by omega, hm⟩
-          | node l r =>
-            simp only [ctrieInsertAux] at h
-            split_ifs at h with hk2
-            · simp only [ctrieGetAux] at h ⊢
-              split_ifs at h ⊢ with hi2
-              · rcases ih l (key / 2) m (idx / 2) c hk' hi' h with hl | ⟨heq, hm⟩
-                · exact .inl hl
-                · exact .inr ⟨by omega, hm⟩
-              · exact .inl h
-            · simp only [ctrieGetAux] at h ⊢
-              split_ifs at h ⊢ with hi2
-              · exact .inl h
-              · rcases ih r (key / 2) m (idx / 2) c hk' hi' h with hr | ⟨heq, hm⟩
-                · exact .inl hr
-                · exact .inr ⟨by omega, hm⟩
-      intro t0 es
-      induction es generalizing t0 with
-      | nil => intro _ h; exact .inl h
-      | cons e es ih =>
-        intro hlt' h
-        rw [List.foldl_cons] at h
-        rcases ih _ (fun x hx => hlt' x (List.mem_cons_of_mem e hx)) h with hprev | hfound
-        · rcases hstep 9 t0 e.1 (bitMask (e.2.map Prod.fst)) c1 c2 (hlt' e List.mem_cons_self) hc1_512 hprev with h0 | ⟨heq, hbm⟩
-          · exact .inl h0
-          · rw [testBit_bitMask_iff] at hbm
-            obtain ⟨⟨c', w⟩, hmem, hfst⟩ := List.mem_map.mp hbm
-            dsimp at hfst; subst hfst
-            exact .inr ⟨e, List.mem_cons_self, heq.symm, w, hmem⟩
-        · exact .inr (by obtain ⟨e', he', hr⟩ := hfound; exact ⟨e', List.mem_cons_of_mem e he', hr⟩)
-    · simp at hbit
+  have hex := testBit_ctrieGet_buildCTrie entries (fun e he => (hcheck e he).1) hbit
   obtain ⟨e, he_mem, he1, w, hw_mem⟩ := hex
   have hw := (hcheck e he_mem).2 (c2, w) hw_mem
   refine checkExtChordWit_false hk hd hf_inj hf_mem hf_adj hno hxS hxf hx0 hxd ?_ hw
@@ -863,7 +766,7 @@ private lemma checkCondGroup_pairwise {V : Type} [DecidableEq V] {G : SimpleGrap
     | cons hd tl ih =>
       rcases hd with ⟨c, pfs⟩
       intro hprev hok'
-      simp only [checkGeneralCondAux, Bool.and_eq_true, beq_iff_eq, List.all_eq_true, id_eq] at hok'
+      simp only [checkGeneralCondAux, checkZip_spec, Bool.and_eq_true, List.all_eq_true, id_eq] at hok'
       obtain ⟨⟨hlen, hpfs⟩, hrest⟩ := hok'
       have hc_vs_prev : ∀ p ∈ prev,
           ¬ (p ∈ presentChords (k := k) (G := G) hℓ f ∧ c ∈ presentChords (k := k) (G := G) hℓ f) := by

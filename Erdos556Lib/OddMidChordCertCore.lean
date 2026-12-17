@@ -12,20 +12,7 @@ namespace OddMidChord
 
 /-! ## 2. Packed `ArcSeg` Unpacker and Chord-ID Encoding -/
 
-/-- Unpack a compact `Nat`-encoded `List ArcSeg` (low 3 bits = count, 16 bits per segment:
-`u:6, v:6, fwd:1, via:3`; chord certificates use `via = 0` i.e. `none`). -/
-def unpackArcsAux : Nat → Nat → List ArcSeg → List ArcSeg
-  | 0, _, acc => acc.reverse
-  | n + 1, w, acc =>
-    let u := w &&& 63
-    let v := (w >>> 6) &&& 63
-    let fwd := ((w >>> 12) &&& 1) == 1
-    let viaRaw := (w >>> 13) &&& 7
-    let via := if viaRaw == 0 then none else some (viaRaw - 1)
-    unpackArcsAux n (w >>> 16) (⟨u, v, fwd, via⟩ :: acc)
-
-def unpackArcs (w : Nat) : List ArcSeg :=
-  unpackArcsAux (w &&& 7) (w >>> 3) []
+def unpackArcs (w : Nat) : List ArcSeg := readArcs w
 
 /-- Encode an even chord starting at `u < ℓ` of even length `2 * t` (`1 ≤ t ≤ k - 1`)
 as `cid = (t - 1) * ℓ + u`. -/

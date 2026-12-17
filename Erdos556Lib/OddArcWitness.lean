@@ -334,12 +334,32 @@ private lemma allJumpsOk_spec (edgeOk extOk : ℕ → ℕ → Bool) (segs : List
         rw [List.getLast_eq_getElem]; congr 1; omega
       simp only [hm, List.getElem_cons_zero, ← hgl]; exact hpair.2
 
+private lemma arcCheck_list {ℓ s lo hi : ℕ} {edgeOk extOk : ℕ → ℕ → Bool}
+    {segs : List ArcSeg} (h : arcCheck ℓ s edgeOk extOk lo hi segs = true) :
+    arcCheckList ℓ s edgeOk extOk lo hi segs = true := by
+  have blt (i j : ℕ) : Nat.blt i j = decide (i < j) := by rw [Bool.eq_iff_iff, Nat.blt_eq, decide_eq_true_eq]
+  unfold arcCheck at h
+  split at h
+  · simp only [validSeg, blt, disjointSegs, validLength, Bool.and_eq_true, Nat.ble_eq] at h
+    simp only [arcCheckList, segsBoundsOk, segsArcsDisjoint, segsViasNodup, allPairsCheck,
+      allJumpsOk, allJumpsOkAux, totalArcLen, List.foldl_cons, List.foldl_nil, List.all_cons,
+      List.all_nil, List.isEmpty_cons, Bool.not_false, Bool.and_true, Bool.true_and,
+      Nat.zero_add, Bool.and_eq_true, decide_eq_true_eq] at *
+    tauto
+  · simp only [validSeg, blt, disjointSegs, validLength, Bool.and_eq_true, Nat.ble_eq] at h
+    simp only [arcCheckList, segsBoundsOk, segsArcsDisjoint, segsViasNodup, allPairsCheck,
+      allJumpsOk, allJumpsOkAux, totalArcLen, List.foldl_cons, List.foldl_nil, List.all_cons,
+      List.all_nil, List.isEmpty_cons, Bool.not_false, Bool.and_true, Bool.true_and,
+      Nat.zero_add, Bool.and_eq_true, decide_eq_true_eq] at *
+    tauto
+  · exact h
+
 /-- **Master Soundness Theorem (`hasCycleIn_of_arcCheck`):**
 Any `segs : List ArcSeg` accepted by `arcCheck ℓ s edgeOk extOk lo hi segs = true` certifies
 an odd cycle of length `L ∈ [lo, hi]` in `G[S]`. -/
 theorem hasCycleIn_of_arcCheck
     {V : Type*} [DecidableEq V] {G : SimpleGraph V} {S : Finset V}
-    {ℓ s lo hi : ℕ} (hℓ : 3 ≤ ℓ) (hlo : 3 ≤ lo)
+    {ℓ s lo hi : ℕ} (hℓ : 3 ≤ ℓ) (_hlo : 3 ≤ lo)
     {f : Fin ℓ → V} (hf_inj : Function.Injective f) (hf_mem : ∀ i, f i ∈ S)
     (hf_adj : ∀ i, G.Adj (f i) (f (step i)))
     {w : Fin s → V} (hw_inj : Function.Injective w) (hw_mem : ∀ e, w e ∈ S)
@@ -352,7 +372,8 @@ theorem hasCycleIn_of_arcCheck
     (hok : arcCheck ℓ s edgeOk extOk lo hi segs = true) :
     ∃ L, lo ≤ L ∧ L ≤ hi ∧ L % 2 = 1 ∧ HasCycleIn G S L := by
   have hℓpos : 0 < ℓ := by omega
-  unfold arcCheck at hok
+  replace hok := arcCheck_list hok
+  unfold arcCheckList at hok
   simp only [Bool.and_eq_true, Bool.not_eq_true', List.isEmpty_eq_false_iff,
              decide_eq_true_eq, and_assoc] at hok
   obtain ⟨hne, hbounds, hdisj, hvias, hjumps, hloL, hhiL, hoddL⟩ := hok

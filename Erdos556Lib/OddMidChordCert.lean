@@ -309,7 +309,7 @@ theorem checkExtTree_sound {k m H : ℕ} (hk : 2 ≤ k) (hm : 1 ≤ m)
         obtain ⟨g, hg, hcg⟩ := (testBit_groupsMask_iff groups c).mp (hmask c hcC)
         obtain ⟨idx, hidx, rfl⟩ := List.mem_iff_getElem.mp hg
         exact Finset.mem_biUnion.mpr ⟨idx, Finset.mem_range.mpr hidx, by
-          rw [dif_pos hidx]; exact Finset.mem_inter.mpr ⟨hcP, List.mem_toFinset.mpr hcg⟩⟩
+          rw [dite_eq_left hidx]; exact Finset.mem_inter.mpr ⟨hcP, List.mem_toFinset.mpr hcg⟩⟩
       calc P_rem.card
           ≤ ((Finset.range groups.length).biUnion fun idx =>
               if h : idx < groups.length then P ∩ (groupMembers groups[idx]).toFinset else ∅).card :=
@@ -319,7 +319,7 @@ theorem checkExtTree_sound {k m H : ℕ} (hk : 2 ≤ k) (hm : 1 ≤ m)
             Finset.card_biUnion_le
         _ ≤ ∑ _idx ∈ Finset.range groups.length, 1 := Finset.sum_le_sum fun idx hidx => by
             have hi : idx < groups.length := Finset.mem_range.mp hidx
-            rw [dif_pos hi]
+            rw [dite_eq_left hi]
             refine Finset.card_le_one.mpr fun x hx y hy => ?_
             by_contra hne
             have hxP := (Finset.mem_inter.mp hx).1
@@ -954,7 +954,7 @@ theorem checkThresholdCert_sound {k m H q : ℕ} {omitFour : Bool} {trees : List
     (hno : ∀ u : ℕ, k ≤ u → u < k + m → ¬ HasCycleIn G S (2 * u + 1)) :
     OddMidLocal.edges G (Finset.univ.image f) ≤ (2 * k + 1 + 2 * m) + H := by
   let ℓ := 2 * k + 1 + 2 * m
-  have hk3 : 3 ≤ k := by cases omitFour <;> (simp_all; try omega)
+  have hk3 : 3 ≤ k := by cases omitFour <;> simp_all; omega
   have hℓpos : 0 < ℓ := by omega
   by_contra hgt
   push Not at hgt

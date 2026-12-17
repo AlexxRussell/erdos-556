@@ -8,15 +8,11 @@ public import Erdos556Lib.OddMidChordFastCore
 /-!
 # Translation-Invariant Shift-Cached Pure-Kernel Chord Verifier (`OddMidChordFast`)
 
-Achieves a 500x–1000x speedup and 40x certificate compression over `OddMidChordCert` by verifying
-rotation-canonical 2-chord (`S0`) and 3-chord (`F0`) odd-cycle witnesses **ONCE** per chord class
-`t`, storing `F0` in a depth-9 LSB-first binary trie `CTrie` (`O(9)` lookup for `nChords < 512`),
-and using `rotCycle` soundness to:
-- Automatically prune `S0`/`F0`-blocked anchor positions and extension candidates (`autoFilter`,
-  zero bytes in certificate!),
-- Verify pairwise-incompatible groups (`FastGroup.singleAnchor` / `FastGroup.general`) via `O(1)`
-  bitmask tests instead of repeating `arcCheck` millions of times,
-- Fall back to explicit `ArcSeg` witnesses ONLY for the `< 1%` 4+-chord cases!
+Verify rotation-canonical two-chord (`S0`) and three-chord (`F0`) witnesses once
+per chord class. Store `F0` as a packed table with 512-bit rows. Rotation
+preserves the witnesses, so the checker can prune blocked candidates and
+verify incompatible groups by indexing the table. Explicit arc witnesses
+handle the remaining pairs.
 
 The kernel checks `rfl` and `decide` proofs using only `[propext, Classical.choice, Quot.sound]`.
 -/
@@ -27,110 +23,34 @@ namespace OddMidChordFast
 set_option maxHeartbeats 3000000
 set_option linter.unusedSectionVars false
 
-private lemma ctrieGetAux_empty (d idx : ℕ) : ctrieGetAux d .empty idx = 0 := by
-  cases d <;> rfl
-
-private lemma testBit_ctrieInsertAux (d : ℕ) :
-    ∀ (tr : CTrie) (k m idx c : ℕ), k < 2 ^ d → idx < 2 ^ d →
-      (ctrieGetAux d (ctrieInsertAux d tr k m) idx).testBit c = true →
-      (ctrieGetAux d tr idx).testBit c = true ∨ (idx = k ∧ m.testBit c = true) := by
-  induction d with
-  | zero =>
-    intro tr k m idx c hk hidx hbit
-    have hk0 : k = 0 := by omega
-    have hidx0 : idx = 0 := by omega
-    subst hk0; subst hidx0
-    cases tr with
-    | empty => right; exact ⟨rfl, hbit⟩
-    | leaf old =>
-      simp only [ctrieInsertAux, ctrieGetAux, Nat.testBit_or, Bool.or_eq_true] at hbit ⊢
-      rcases hbit with h | h
-      · exact .inl h
-      · exact .inr ⟨trivial, h⟩
-    | node _ _ => right; exact ⟨rfl, hbit⟩
-  | succ d ih =>
-    intro tr k m idx c hk hidx hbit
-    have hk' : k / 2 < 2 ^ d := by rw [Nat.pow_succ] at hk; omega
-    have hidx' : idx / 2 < 2 ^ d := by rw [Nat.pow_succ] at hidx; omega
-    cases tr with
-    | empty =>
-      simp only [ctrieInsertAux] at hbit
-      split_ifs at hbit with hk2
-      · simp only [ctrieGetAux] at hbit
-        split_ifs at hbit with hi2
-        · rcases ih .empty (k / 2) m (idx / 2) c hk' hidx' hbit with h0 | ⟨heq, hm⟩
-          · rw [ctrieGetAux_empty] at h0; simp at h0
-          · right; exact ⟨by omega, hm⟩
-        · simp at hbit
-      · simp only [ctrieGetAux] at hbit
-        split_ifs at hbit with hi2
-        · simp at hbit
-        · rcases ih .empty (k / 2) m (idx / 2) c hk' hidx' hbit with h0 | ⟨heq, hm⟩
-          · rw [ctrieGetAux_empty] at h0; simp at h0
-          · right; exact ⟨by omega, hm⟩
-    | leaf old =>
-      -- A leaf never appears at depth `d + 1` in trees built from `.empty`,
-      -- wait: handle `leaf` cleanly just in case!
-      simp only [ctrieInsertAux] at hbit
-      split_ifs at hbit with hk2
-      · simp only [ctrieGetAux] at hbit
-        split_ifs at hbit with hi2
-        · rcases ih .empty (k / 2) m (idx / 2) c hk' hidx' hbit with h0 | ⟨heq, hm⟩
-          · rw [ctrieGetAux_empty] at h0; simp at h0
-          · right; exact ⟨by omega, hm⟩
-        · simp at hbit
-      · simp only [ctrieGetAux] at hbit
-        split_ifs at hbit with hi2
-        · simp at hbit
-        · rcases ih .empty (k / 2) m (idx / 2) c hk' hidx' hbit with h0 | ⟨heq, hm⟩
-          · rw [ctrieGetAux_empty] at h0; simp at h0
-          · right; exact ⟨by omega, hm⟩
-    | node l r =>
-      simp only [ctrieInsertAux] at hbit
-      split_ifs at hbit with hk2
-      · simp only [ctrieGetAux] at hbit ⊢
-        split_ifs at hbit ⊢ with hi2
-        · rcases ih l (k / 2) m (idx / 2) c hk' hidx' hbit with hl | ⟨heq, hm⟩
-          · exact .inl hl
-          · exact .inr ⟨by omega, hm⟩
-        · exact .inl hbit
-      · simp only [ctrieGetAux] at hbit ⊢
-        split_ifs at hbit ⊢ with hi2
-        · exact .inl hbit
-        · rcases ih r (k / 2) m (idx / 2) c hk' hidx' hbit with hr | ⟨heq, hm⟩
-          · exact .inl hr
-          · exact .inr ⟨by omega, hm⟩
-
-private lemma testBit_ctrieGet_buildCTrie (entries : List (ℕ × List (ℕ × ℕ)))
-    (hlt : ∀ e ∈ entries, e.1 < 512) {c1 c2 : ℕ}
+set_option exponentiation.threshold 512 in
+/-- A set bit in the table comes from a witness in the same row. -/
+lemma testBit_ctrieGet_buildCTrie (entries : List (ℕ × List (ℕ × ℕ)))
+    (_hlt : ∀ e ∈ entries, e.1 < 512) {c1 c2 : ℕ}
     (hbit : (ctrieGet (buildCTrie entries) c1).testBit c2 = true) :
     ∃ e ∈ entries, e.1 = c1 ∧ ∃ w, (c2, w) ∈ e.2 := by
-  unfold ctrieGet at hbit
-  split_ifs at hbit with hc1
-  · suffices ∀ (tr : CTrie) (es : List (ℕ × List (ℕ × ℕ))),
-        (∀ e ∈ es, e.1 < 512) →
-        (ctrieGetAux 9 (es.foldl (fun t e => ctrieInsertAux 9 t e.1 (bitMask (e.2.map Prod.fst))) tr) c1).testBit c2 = true →
-        (ctrieGetAux 9 tr c1).testBit c2 = true ∨ ∃ e ∈ es, e.1 = c1 ∧ ∃ w, (c2, w) ∈ e.2 by
-      rcases this .empty entries hlt hbit with h0 | hex
-      · rw [ctrieGetAux_empty] at h0; simp at h0
-      · exact hex
-    intro tr es
-    induction es generalizing tr with
-    | nil => intro _ h; exact .inl h
-    | cons e es ih =>
-      intro hlt' h
-      simp only [List.foldl_cons] at h
-      rcases ih _ (fun x hx => hlt' x (List.mem_cons_of_mem e hx)) h with hprev | ⟨e', he', hc1', hw'⟩
-      · rcases testBit_ctrieInsertAux 9 tr e.1 (bitMask (e.2.map Prod.fst)) c1 c2
-            (hlt' e List.mem_cons_self) hc1 hprev with htr | ⟨heq, hbm⟩
-        · exact .inl htr
-        · right
-          rw [testBit_bitMask_iff] at hbm
-          obtain ⟨⟨c', w⟩, hmem, hfst⟩ := List.mem_map.mp hbm
-          dsimp at hfst; subst hfst
-          exact ⟨e, List.mem_cons_self, heq.symm, w, hmem⟩
-      · exact .inr ⟨e', List.mem_cons_of_mem e he', hc1', hw'⟩
-  · simp at hbit
+  change (rowBits &&& (tableBits entries >>> (512 * c1))).testBit c2 = true at hbit
+  have row (i : ℕ) : rowBits.testBit i = decide (i < 512) := by
+    rw [rowBits, Nat.shiftLeft_eq, Nat.one_mul, Nat.testBit_two_pow_sub_one]
+  rw [Nat.testBit_and, row, Nat.testBit_shiftRight, Bool.and_eq_true, decide_eq_true_eq] at hbit
+  clear _hlt
+  induction entries with
+  | nil => simp [tableBits] at hbit
+  | cons e es ih =>
+    obtain ⟨key, ws⟩ := e
+    rw [tableBits, Nat.testBit_or, Bool.or_eq_true] at hbit
+    rcases hbit with ⟨hc, h | h⟩
+    · rw [Nat.testBit_shiftLeft, Bool.and_eq_true, decide_eq_true_eq,
+        Nat.testBit_and, Bool.and_eq_true, row, decide_eq_true_eq] at h
+      have he : key = c1 := by omega
+      subst key
+      rw [Nat.add_sub_cancel_left, testBit_bitMask_iff] at h
+      obtain ⟨⟨c, w⟩, hw, hcw⟩ := List.mem_map.mp h.2.1
+      dsimp at hcw
+      subst c
+      exact ⟨_, List.mem_cons_self, rfl, w, hw⟩
+    · obtain ⟨e, hmem, he⟩ := ih ⟨hc, h⟩
+      exact ⟨e, List.mem_cons_of_mem _ hmem, he⟩
 
 /-! ## 3. Soundness Proofs -/
 
@@ -365,7 +285,7 @@ private lemma checkFastGroup_card_le_one {k m t : ℕ} (hk : 2 ≤ k) (hm : 1 �
       | cons hd rest ih =>
         obtain ⟨c, pfs⟩ := hd
         intro hprev hchk
-        simp only [checkGeneralGroupAux, Bool.and_eq_true, beq_iff_eq, List.all_eq_true] at hchk
+        simp only [checkGeneralGroupAux, checkZip_spec, Bool.and_eq_true, List.all_eq_true] at hchk
         obtain ⟨⟨hlen, hzip⟩, hrest⟩ := hchk
         have hpair_false : ∀ p ∈ prev, p ∈ P → c ∈ P → False := by
           intro p hp hpP hcP
@@ -488,7 +408,7 @@ private lemma checkFastExtTree_sound {k m H t : ℕ} (hk : 2 ≤ k) (hm : 1 ≤ 
         obtain ⟨g, hg, hcg⟩ := (testBit_fastGroupsMask_iff groups c).mp (hmask c hcC)
         obtain ⟨idx, hidx, rfl⟩ := List.mem_iff_getElem.mp hg
         exact Finset.mem_biUnion.mpr ⟨idx, Finset.mem_range.mpr hidx, by
-          rw [dif_pos hidx]; exact Finset.mem_inter.mpr ⟨hcP, List.mem_toFinset.mpr hcg⟩⟩
+          rw [dite_eq_left hidx]; exact Finset.mem_inter.mpr ⟨hcP, List.mem_toFinset.mpr hcg⟩⟩
       calc P_rem.card
           ≤ ((Finset.range groups.length).biUnion fun idx =>
               if h : idx < groups.length then P ∩ (fastGroupMembers groups[idx]).toFinset else ∅).card :=
@@ -498,7 +418,7 @@ private lemma checkFastExtTree_sound {k m H t : ℕ} (hk : 2 ≤ k) (hm : 1 ≤ 
             Finset.card_biUnion_le
         _ ≤ ∑ _idx ∈ Finset.range groups.length, 1 := Finset.sum_le_sum fun idx hidx => by
             have hi : idx < groups.length := Finset.mem_range.mp hidx
-            rw [dif_pos hi]
+            rw [dite_eq_left hi]
             refine Finset.card_le_one.mpr fun x hx y hy => ?_
             by_contra hne
             have hxP := (Finset.mem_inter.mp hx).1
@@ -676,7 +596,7 @@ theorem chord_bound_of_fastThresholdCert {k m H q : ℕ} {omitFour : Bool}
     (hno : ∀ u : ℕ, k ≤ u → u < k + m → ¬ OddMid.HasC G S (2 * u + 1)) :
     OddMid.edges G (OddMid.verts f) ≤ (2 * k + 1 + 2 * m) + H := by
   let ℓ := 2 * k + 1 + 2 * m
-  have hk3 : 3 ≤ k := by cases omitFour <;> (simp_all; try omega)
+  have hk3 : 3 ≤ k := by cases omitFour <;> simp_all; omega
   have hℓpos : 0 < ℓ := by omega
   have hno' : ∀ u : ℕ, k ≤ u → u < k + m → ¬ HasCycleIn G S (2 * u + 1) :=
     fun u hu1 hu2 h => hno u hu1 hu2 (hasCycleIn_iff_hasC.mp h)

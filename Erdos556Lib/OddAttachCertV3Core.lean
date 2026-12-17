@@ -6,31 +6,15 @@ public import Erdos556Lib.OddArcWitnessCore
 
 /-! Executable checks for `OddMidAttachV3`. Graph soundness is proved in `OddAttachCertV3`. -/
 
-open OddMidWitness
+open OddMidWitness OddMidWitness.Mask
 
 namespace OddMidAttachV3
 
 /-! ## 1. Bitmask & Witness Primitives -/
 
-/-- Unpack a compact `Nat`-encoded `List ArcSeg` (low 3 bits = count, 16 bits per segment). -/
-def unpackArcsAux : Nat → Nat → List ArcSeg → List ArcSeg
-  | 0, _, acc => acc.reverse
-  | n + 1, w, acc =>
-    let u := w &&& 63
-    let v := (w >>> 6) &&& 63
-    let fwd := ((w >>> 12) &&& 1) == 1
-    let viaRaw := (w >>> 13) &&& 7
-    let via := if viaRaw == 0 then none else some (viaRaw - 1)
-    unpackArcsAux n (w >>> 16) (⟨u, v, fwd, via⟩ :: acc)
-
-def unpackArcs (w : Nat) : List ArcSeg :=
-  unpackArcsAux (w &&& 7) (w >>> 3) []
+def unpackArcs (w : Nat) : List ArcSeg := readArcs w
 
 /-- Popcount of the lowest `ℓ` bits of `m`. -/
-def popAux : Nat → Nat → Nat → Nat
-  | 0, _, acc => acc
-  | n + 1, m, acc => popAux n (m >>> 1) (acc + (m &&& 1))
-
 def popCount (ℓ m : Nat) : Nat := popAux ℓ m 0
 
 /-- Clear all bits of `c` from `a`: `a - (a &&& c)` (exact on `Nat`, no `~~~`). -/
@@ -46,12 +30,6 @@ def rotLeft (ℓ m : Nat) : Nat → Nat
   | 0 => m
   | t + 1 => rotLeft ℓ (rotLeft1 ℓ m) t
 
-def revMaskAux (ℓ m : Nat) : Nat → Nat → Nat
-  | 0, acc => acc
-  | i + 1, acc =>
-    let acc' := if m.testBit i then acc ||| (1 <<< (ℓ - 1 - i)) else acc
-    revMaskAux ℓ m i acc'
-
 def revMask (ℓ m : Nat) : Nat := revMaskAux ℓ m ℓ 0
 
 def checkRotGe (ℓ m : Nat) : Nat → Nat → Bool
@@ -66,50 +44,65 @@ def isCanonMask (ℓ m : Nat) : Bool :=
 @[inline] def rotLeftFast (ℓ m t : Nat) : Nat :=
   if t == 0 then m else ((m <<< t) &&& ((1 <<< ℓ) - 1)) ||| (m >>> (ℓ - t))
 
-/-! ## 3. Depth-6 Binary Lookup Trie for Forbidden Masks (`ℓ ≤ 64`) -/
+/-! ## 3. Packed forbidden graph
 
-/-- Simple lookup array backed by a balanced depth-6 binary tree (exact 6-step kernel lookup). -/
-inductive Trie where
-  | leaf (v : Nat)
-  | node (l r : Trie)
+Each row has 64 bits. Updating an edge takes two shifts, and a row lookup
+takes a shift and a mask. The graph can contain at most 64 vertices. -/
 
-def Trie.zero : Nat → Trie
-  | 0 => .leaf 0
-  | d + 1 => let z := Trie.zero d; .node z z
+structure Trie where
+  bits : Nat
 
-def Trie.beq : Trie → Trie → Bool
-  | .leaf a, .leaf b => a == b
-  | .node l1 r1, .node l2 r2 => l1.beq l2 && r1.beq r2
-  | _, _ => false
+def Trie.beq (a b : Trie) : Bool := Nat.beq a.bits b.bits
 
-def Trie.get : Nat → Trie → Nat → Nat
-  | 0, .leaf v, _ => v
-  | d + 1, .node l r, idx =>
-    if idx.testBit d then Trie.get d r idx else Trie.get d l idx
-  | _, _, _ => 0
+def forbGet (t : Trie) (i : Nat) : Nat :=
+  Nat.land 18446744073709551615 (Nat.shiftRight t.bits (Nat.mul 64 i))
 
-def Trie.orAt : Nat → Trie → Nat → Nat → Trie
-  | 0, .leaf v, _, mask => .leaf (v ||| mask)
-  | d + 1, .node l r, idx, mask =>
-    if idx.testBit d then .node l (Trie.orAt d r idx mask)
-    else .node (Trie.orAt d l idx mask) r
-  | _, t, _, _ => t
+def forbAddEdge (t : Trie) (i j : Nat) : Trie :=
+  ⟨t.bits ||| (1 <<< (64 * i + j)) ||| (1 <<< (64 * j + i))⟩
 
-def Trie.wf : Nat → Trie → Prop
-  | 0, .leaf _ => True
-  | d + 1, .node l r => Trie.wf d l ∧ Trie.wf d r
-  | _, _ => False
+/-- Append each row at the low end, so the last input row is least significant. -/
+def packRows : Nat → (Nat → Nat) → Nat
+  | 0, _ => 0
+  | n+1, f => Nat.add (Nat.shiftLeft (packRows n f) 64) (f n)
 
-@[inline] def forbGet (t : Trie) (i : Nat) : Nat := Trie.get 6 t i
+/-- Row zero is stored at the low end of the word. -/
+def rows (f : Nat → Nat) : Nat :=
+  packRows 32 (fun i => f (31 - i) &&& 4294967295)
 
-@[inline] def forbAddEdge (t : Trie) (i j : Nat) : Trie :=
-  Trie.orAt 6 (Trie.orAt 6 t i (1 <<< j)) j (1 <<< i)
+/-- Replicate a 32-bit mask in the low half of each of 32 lanes. -/
+def broadcast (x : Nat) : Nat :=
+  Nat.mul (packRows 32 (fun _ => 1)) (Nat.land 4294967295 x)
 
-def Trie.orWith : Nat → (Nat → Nat) → Nat → Trie → Trie
-  | 0, f, base, .leaf v => .leaf (v ||| f base)
-  | d + 1, f, base, .node l r =>
-    .node (Trie.orWith d f base l) (Trie.orWith d f (base + 2 ^ d) r)
-  | _, _, _, t => t
+/-- A nonzero low half produces a carry into bit 32. Expand that bit
+to a 32-bit mask in its own lane. -/
+def selectRows (test payload : Nat) : Nat :=
+  let carry := Nat.land (Nat.add test (broadcast 4294967295)) (packRows 32 (fun _ => 4294967296))
+  Nat.land (Nat.mul (Nat.shiftRight carry 32) 4294967295) payload
+
+/-- The four alternatives of the analytic rule, evaluated for all starting
+vertices together. Only the rotations of the current pin depend on A. -/
+def parallelStep (ℓ A baseArc g1 g2 : Nat) (parallel : Bool) : Nat :=
+  let L := rotLeftFast ℓ A g1
+  let R := rotLeftFast ℓ A (ℓ - g1)
+  let P := broadcast (A &&& R)
+  let plus := rows fun i => 1 <<< ((i + g2) % ℓ)
+  let minus := rows fun i => 1 <<< ((i + ℓ - g2) % ℓ)
+  let arc := rows fun i => rotLeftFast ℓ baseArc ((i + g2) % ℓ)
+  let across := if parallel then
+      selectRows (P &&& arc) plus |||
+      selectRows (P &&& rows (fun i => rotLeftFast ℓ baseArc i)) minus
+    else 0
+  across |||
+    selectRows (broadcast A &&& minus)
+      (broadcast L &&& rows (fun i => rotLeftFast ℓ baseArc ((i + g1) % ℓ))) |||
+    selectRows (broadcast A &&& plus) (broadcast R &&& arc)
+
+def pairRows (ℓ A : Nat) : Nat :=
+  let arc := (1 <<< (ℓ - 5)) - 1
+  let mask := parallelStep ℓ A arc 1 5 true ||| parallelStep ℓ A arc 2 4 true |||
+    parallelStep ℓ A arc 3 3 true ||| parallelStep ℓ A arc 4 2 true |||
+    parallelStep ℓ A arc 5 1 true
+  mask &&& rows (fun i => if i < ℓ then bitDiff 4294967295 (1 <<< i) else 0)
 
 /-! Bitwise `m = 1` analytic pair & chord mask builders -/
 
@@ -135,7 +128,9 @@ def analyticPairMaskM1 (ℓ A i : Nat) : Nat :=
   else 0
 
 def analyticPairsTrieM1 (ℓ A : Nat) (t : Trie) : Trie :=
-  Trie.orWith 6 (analyticPairMaskM1 ℓ A) 0 t
+  let extra := if ℓ ≤ 32 then pairRows ℓ A else
+    packRows 64 (fun i => analyticPairMaskM1 ℓ A (63 - i) &&& 18446744073709551615)
+  ⟨t.bits ||| extra⟩
 
 @[inline] def analyticChordMaskStep (ℓ A baseArc g1 g2 i : Nat) : Nat :=
   let rotLA := rotLeftFast ℓ A g1
@@ -166,8 +161,19 @@ def analyticChordMaskAllM1 (ℓ : Nat) (pinned : List Nat) (i : Nat) : Nat :=
     bitDiff (pinned.foldl (fun acc A => acc ||| analyticChordMaskOneM1 ℓ A i) g3) (nonChordMask ℓ i)
   else 0
 
+def chordRowsOne (ℓ A : Nat) : Nat :=
+  let arc := (1 <<< (ℓ - 4)) - 1
+  parallelStep ℓ A arc 1 4 true ||| parallelStep ℓ A arc 2 3 true |||
+    parallelStep ℓ A arc 3 2 true ||| parallelStep ℓ A arc 4 1 false
+
+def chordRows (ℓ : Nat) (pinned : List Nat) : Nat :=
+  let g3 := rows fun i => (1 <<< ((i + 3) % ℓ)) ||| (1 <<< ((i + ℓ - 3) % ℓ))
+  let mask := pinned.foldl (fun x A => x ||| chordRowsOne ℓ A) g3
+  mask &&& rows (fun i => if i < ℓ then bitDiff 4294967295 (nonChordMask ℓ i) else 0)
+
 def analyticChordsTrieM1 (ℓ : Nat) (pinned : List Nat) : Trie :=
-  Trie.orWith 6 (analyticChordMaskAllM1 ℓ pinned) 0 (Trie.zero 6)
+  ⟨if ℓ ≤ 32 then chordRows ℓ pinned else
+    packRows 64 (fun i => analyticChordMaskAllM1 ℓ pinned (63 - i) &&& 18446744073709551615)⟩
 
 /-! ## 4. Base Cycle Forbidden Graph `forb0` & Witness Checking -/
 
@@ -188,7 +194,7 @@ def buildForb0Aux (ℓ m : Nat) : Nat → Trie → Trie
   | 0, t => t
   | i + 1, t => buildForb0Aux ℓ m i (addEvenGapsFor ℓ m i (m + 1) t)
 
-def buildForb0 (ℓ m : Nat) : Trie := buildForb0Aux ℓ m ℓ (Trie.zero 6)
+def buildForb0 (ℓ m : Nat) : Trie := buildForb0Aux ℓ m ℓ (⟨0⟩)
 
 /-- Check and insert a list of `(i, j, packedArcWit)` pair witnesses into `forb`. -/
 def extWithPinnedZ (pinned : List Nat) (s i j : Nat) (e a : Nat) : Bool :=
@@ -227,12 +233,23 @@ def isForbCliqueAux (ℓ : Nat) (forb : Trie) (K : Nat) : Nat → Bool
   | i + 1 =>
     let ok_i := if K.testBit i then
       let hiK := K >>> (i + 1)
-      (hiK &&& (forbGet forb i >>> (i + 1))) == hiK
+      hiK == 0 || (hiK &&& (forbGet forb i >>> (i + 1))) == hiK
     else true
     ok_i && isForbCliqueAux ℓ forb K i
 
+/-- Required edges for an unweighted or weighted clique. Row i contains
+exactly the members above i when i belongs to K. -/
+def cliqueEdges (K : Nat) : Nat :=
+  let mask := broadcast K
+  selectRows (mask &&& rows (fun i => 1 <<< i))
+    (mask &&& rows (fun i => bitDiff 4294967295 ((1 <<< (i+1))-1)))
+
 def isForbClique (ℓ : Nat) (forb : Trie) (K : Nat) : Bool :=
-  (K >>> ℓ == 0) && isForbCliqueAux ℓ forb K ℓ
+  (K >>> ℓ == 0) &&
+    if ℓ ≤ 32 then
+      let required := cliqueEdges K
+      Nat.beq (Nat.land required forb.bits) required
+    else isForbCliqueAux ℓ forb K ℓ
 
 def coverWeightAt (cliques : List (Nat × Nat)) (i : Nat) : Nat :=
   cliques.foldl (fun acc p => if p.2.testBit i then acc + p.1 else acc) 0
@@ -248,13 +265,23 @@ def allVertsCoveredAux (avail S_mask den num : Nat) (cliques : List (Nat × Nat)
     else true
     ok_i && allVertsCoveredAux avail S_mask den num cliques i
 
+/-- For unit demand a single union of positive-weight masks suffices. -/
+def coveredMask : List (Nat × Nat) → Nat
+  | [] => 0
+  | (w, mask) :: rest =>
+    if w == 0 then coveredMask rest else Nat.lor mask (coveredMask rest)
+
+def covered (avail S_mask den num : Nat) (cliques : List (Nat × Nat)) (ℓ : Nat) : Bool :=
+  if den == 1 && num == 0 then Nat.beq (Nat.land avail (coveredMask cliques)) avail
+  else allVertsCoveredAux avail S_mask den num cliques ℓ
+
 def checkMaskCap (ℓ : Nat) (forb : Trie) (S_mask den num : Nat) :
     Nat → Nat → Nat → MaskCapCert → Bool
   | avail, cap, target, .triv =>
     decide (min cap (popCount ℓ avail) * den + min cap (popCount ℓ (avail &&& S_mask)) * num ≤ target)
   | avail, _, target, .cover cliques =>
     cliques.all (fun p => isForbClique ℓ forb p.2) &&
-    allVertsCoveredAux avail S_mask den num cliques ℓ &&
+    covered avail S_mask den num cliques ℓ &&
     decide (totalCoverWeight cliques ≤ target)
   | avail, cap, target, .split v yes no =>
     decide (v < ℓ) && avail.testBit v &&
@@ -324,7 +351,7 @@ mutual
     | .leafWt S_mask den num w need forbLit badChLit pairWits chordWits capCert =>
       let ℓ := 2 * k + 1 + 2 * m
       let s := pinned.length
-      let badCh0 := if m == 1 then analyticChordsTrieM1 ℓ pinned else Trie.zero 6
+      let badCh0 := if m == 1 then analyticChordsTrieM1 ℓ pinned else ⟨0⟩
       decide (0 < den) &&
       withinWtBound p b mn mx s w sum need den num &&
       match checkPairWits k ℓ pinned forb pairWits, checkChordWits k ℓ pinned badCh0 chordWits with
@@ -379,5 +406,30 @@ mutual
         checkAttachEnum k m p b mn mx forb pinned sum cap
           (chosen ||| (1 <<< v)) (cpop + 1) (bitDiff avail (forbGet forb v ||| (1 <<< v))) yes
 end
+
+/-! ## Compact certificate data
+
+Decoding constructs ordinary certificates. All arithmetic bounds, edges,
+and witnesses are still checked by the recursive verifier above. -/
+
+def readWits : Nat → Nat → List (Nat × Nat × Nat)
+  | 0, _ => []
+  | n+1, w =>
+    (Nat.land w 31, Nat.land (Nat.shiftRight w 5) 31,
+      Nat.land (Nat.shiftRight w 10) 2251799813685247) ::
+      readWits n (Nat.shiftRight w 61)
+
+def readCover : Nat → Nat → List (Nat × Nat)
+  | 0, _ => []
+  | n+1, w => (1, Nat.land w 536870911) :: readCover n (Nat.shiftRight w 29)
+
+/-- 4 bits for the bound, 4 for the clique count, 8 for the witness
+count, followed by 29-bit clique masks and 61-bit witness triples. -/
+def pinCover (w : Nat) : AttachEnum :=
+  let k := Nat.land (Nat.shiftRight w 4) 15
+  let n := Nat.land (Nat.shiftRight w 8) 255
+  .pin (.leafUnw (Nat.land w 15) none
+    (readWits n (Nat.shiftRight w (Nat.add 16 (Nat.mul 29 k))))
+    (.cover (readCover k (Nat.shiftRight w 16))))
 
 end OddMidAttachV3

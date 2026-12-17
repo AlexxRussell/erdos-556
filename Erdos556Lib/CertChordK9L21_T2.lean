@@ -161,6 +161,6 @@ private theorem chordK9L21_c2_tree_ok :
 theorem chordK9L21_c2_ok :
     checkFastClassCert 9 21 40 6 2 chordK9L21_c2 = true :=
   checkFastClassCert_of_parts (s0MaskLit := chordK9L21_s0_2) (f0TrieLit := chordK9L21_f0_2) (rem0Lit := chordK9L21_rem0_2)
-    (by rfl) (by rfl) (by rfl) (by rfl) chordK9L21_c2_tree_ok
+    (by rfl) (by rfl) (CTrie.of_bits (by decide +kernel)) (by rfl) chordK9L21_c2_tree_ok
 
 end OddMidCerts
